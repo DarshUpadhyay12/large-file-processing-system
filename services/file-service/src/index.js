@@ -124,7 +124,7 @@ const uploadHandler = async (req, res, next) => {
   }
 };
 
-app.post(['/api/v1/files/upload', '/api/files/upload'], upload.single('file'), uploadHandler);
+app.post(['/upload', '/api/v1/files/upload', '/api/files/upload'], upload.single('file'), uploadHandler);
 
 /**
  * List files

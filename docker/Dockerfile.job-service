@@ -1,0 +1,17 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY shared/ ./shared/
+COPY services/job-service/ ./services/job-service/
+
+ENV NODE_ENV=production
+ENV JOB_SERVICE_PORT=5003
+
+EXPOSE 5003
+
+CMD ["node", "services/job-service/src/index.js"]

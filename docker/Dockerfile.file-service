@@ -1,0 +1,18 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY shared/ ./shared/
+COPY services/file-service/ ./services/file-service/
+COPY services/worker/src/operations/readers.js ./services/worker/src/operations/readers.js
+
+ENV NODE_ENV=production
+ENV FILE_SERVICE_PORT=5001
+
+EXPOSE 5001
+
+CMD ["node", "services/file-service/src/index.js"]

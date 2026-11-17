@@ -1,0 +1,17 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY shared/ ./shared/
+COPY services/processing-service/ ./services/processing-service/
+
+ENV NODE_ENV=production
+ENV PROCESSING_SERVICE_PORT=5002
+
+EXPOSE 5002
+
+CMD ["node", "services/processing-service/src/index.js"]

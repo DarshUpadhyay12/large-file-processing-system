@@ -68,40 +68,40 @@ app.get(['/health', '/api/health'], async (req, res) => {
   });
 });
 
-// Proxy Routes to Microservices
+// Proxy Routes to Microservices (preserve full path prefix)
 // 1. Job Management Service (Port 5001)
 app.use(
-  ['/api/v1/jobs', '/api/jobs'],
   createProxyMiddleware({
     target: config.serviceUrls.jobService,
-    changeOrigin: true
+    changeOrigin: true,
+    pathFilter: (path) => path.startsWith('/api/v1/jobs') || path.startsWith('/api/jobs')
   })
 );
 
 // 2. File Service (Port 5002) - handles large multipart streams
 app.use(
-  ['/api/v1/files', '/api/files'],
   createProxyMiddleware({
     target: config.serviceUrls.fileService,
-    changeOrigin: true
+    changeOrigin: true,
+    pathFilter: (path) => path.startsWith('/api/v1/files') || path.startsWith('/api/files')
   })
 );
 
 // 3. Processing Service (Port 5003)
 app.use(
-  ['/api/v1/processing', '/api/processing'],
   createProxyMiddleware({
     target: config.serviceUrls.processingService,
-    changeOrigin: true
+    changeOrigin: true,
+    pathFilter: (path) => path.startsWith('/api/v1/processing') || path.startsWith('/api/processing')
   })
 );
 
 // 4. Report Service (Port 5004)
 app.use(
-  ['/api/v1/reports', '/api/reports'],
   createProxyMiddleware({
     target: config.serviceUrls.reportService,
-    changeOrigin: true
+    changeOrigin: true,
+    pathFilter: (path) => path.startsWith('/api/v1/reports') || path.startsWith('/api/reports')
   })
 );
 
