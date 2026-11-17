@@ -1,81 +1,96 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Layers, Activity, FileCode, UploadCloud, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Layers, Activity, FileText, ExternalLink, RefreshCw, CheckCircle, AlertTriangle } from 'lucide-react';
 import { getSystemHealth } from '../api/client';
 
 export const Navbar = () => {
   const [health, setHealth] = useState({ status: 'checking' });
+  const [lastChecked, setLastChecked] = useState(null);
+  const location = useLocation();
+
+  const checkHealth = async () => {
+    try {
+      const res = await getSystemHealth();
+      setHealth(res);
+      setLastChecked(new Date().toLocaleTimeString());
+    } catch {
+      setHealth({ status: 'unreachable' });
+    }
+  };
 
   useEffect(() => {
-    const checkHealth = async () => {
-      try {
-        const res = await getSystemHealth();
-        setHealth(res);
-      } catch (err) {
-        setHealth({ status: 'unreachable' });
-      }
-    };
     checkHealth();
-    const interval = setInterval(checkHealth, 10000);
+    const interval = setInterval(checkHealth, 15000);
     return () => clearInterval(interval);
   }, []);
 
   const isHealthy = health.status === 'healthy';
 
+  const getBreadcrumb = () => {
+    const path = location.pathname;
+    if (path === '/') return 'Overview';
+    if (path === '/upload') return 'File Uploads';
+    if (path === '/config') return 'Create Job';
+    if (path === '/active') return 'Active Jobs';
+    if (path === '/history') return 'Processing History';
+    if (path.startsWith('/jobs/')) return 'Job Details';
+    if (path === '/downloads') return 'Results & Reports';
+    if (path === '/settings') return 'System Infrastructure';
+    return 'Dashboard';
+  };
+
   return (
-    <header className="h-16 border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 flex items-center justify-between px-6">
-      <div className="flex items-center space-x-3">
-        <div className="p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
-          <Layers className="w-6 h-6" />
-        </div>
-        <div>
-          <span className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-            FileStreamer
-            <span className="text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono font-medium border border-sky-500/30">
-              v1.0 Microservices
-            </span>
+    <header className="h-13 bg-white border-b border-[#D8DEE4] px-4 md:px-6 flex items-center justify-between z-20 shrink-0">
+      {/* Brand & Breadcrumb */}
+      <div className="flex items-center space-x-3 text-sm">
+        <Link to="/" className="flex items-center space-x-2 font-semibold text-app-text tracking-tight hover:opacity-80">
+          <span className="w-6 h-6 bg-app-text text-white flex items-center justify-center rounded-xs font-mono text-xs font-bold">
+            FS
           </span>
-          <p className="text-xs text-slate-400">Large File Processing System</p>
-        </div>
+          <span className="text-sm font-semibold text-app-text">FileStreamer</span>
+        </Link>
+        <span className="text-app-muted">/</span>
+        <span className="text-xs px-1.5 py-0.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-app-muted font-medium">
+          Enterprise
+        </span>
+        <span className="text-app-muted hidden sm:inline">/</span>
+        <span className="text-sm font-medium text-app-text hidden sm:inline">{getBreadcrumb()}</span>
       </div>
 
-      <div className="flex items-center space-x-4">
-        {/* System Health Pill */}
-        <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs">
-          {isHealthy ? (
-            <>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="text-emerald-400 font-medium">Microservices Online</span>
-            </>
-          ) : (
-            <>
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-amber-400 font-medium">System Degraded</span>
-            </>
+      {/* Right Actions */}
+      <div className="flex items-center space-x-3 text-xs">
+        {/* Health status indicator */}
+        <div className="flex items-center space-x-2 px-2.5 py-1 bg-white border border-[#D8DEE4] rounded-xs text-app-muted select-none">
+          <span className={`w-2 h-2 rounded-none ${isHealthy ? 'bg-[#16835D]' : 'bg-[#C47A19]'}`} />
+          <span className="font-medium text-app-text">
+            {isHealthy ? 'Cluster Healthy' : 'Degraded'}
+          </span>
+          {lastChecked && (
+            <span className="text-[#8C959F] font-mono tabular-nums text-[11px] hidden lg:inline">
+              ({lastChecked})
+            </span>
           )}
         </div>
 
-        {/* Swagger Docs Link */}
+        {/* API Docs Link */}
         <a
-          href="http://localhost:5000/api/docs"
+          href="/api/docs"
           target="_blank"
           rel="noreferrer"
-          className="flex items-center space-x-1.5 text-xs text-slate-300 hover:text-white px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 transition-colors"
+          className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-text font-medium rounded-xs transition-colors"
+          title="Open API Gateway Swagger Documentation"
         >
-          <FileCode className="w-4 h-4 text-sky-400" />
-          <span>Swagger API</span>
+          <FileText className="w-3.5 h-3.5 text-app-muted" />
+          <span>API Docs</span>
+          <ExternalLink className="w-3 h-3 text-[#8C959F]" />
         </a>
 
-        {/* Quick Upload Button */}
+        {/* Create Job Primary CTA */}
         <Link
           to="/upload"
-          className="flex items-center space-x-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 px-3.5 py-1.5 rounded-lg transition-colors shadow-sm"
+          className="flex items-center space-x-1.5 px-3 py-1 bg-primary hover:bg-primary-hover text-white font-medium rounded-xs transition-colors"
         >
-          <UploadCloud className="w-4 h-4" />
-          <span>Upload File</span>
+          <span>New Job</span>
         </Link>
       </div>
     </header>

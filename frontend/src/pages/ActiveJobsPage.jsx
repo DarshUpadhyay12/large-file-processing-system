@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { PlayCircle, Loader2, XCircle, ArrowRight, CheckCircle2, Clock } from 'lucide-react';
+import { Play, Loader2, XCircle, ArrowRight, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 import { getJobs, cancelJob } from '../api/client';
 import { ProgressBar } from '../components/ProgressBar';
 import { StatusBadge } from '../components/StatusBadge';
@@ -8,12 +8,13 @@ import { StatusBadge } from '../components/StatusBadge';
 export const ActiveJobsPage = () => {
   const [activeJobs, setActiveJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] = useState(null);
 
   const fetchActiveJobs = async () => {
     try {
       const [procRes, queuedRes] = await Promise.all([
-        getJobs({ status: 'processing', limit: 20 }),
-        getJobs({ status: 'queued', limit: 20 })
+        getJobs({ status: 'processing', limit: 25 }),
+        getJobs({ status: 'queued', limit: 25 })
       ]);
       const combined = [...(procRes.data || []), ...(queuedRes.data || [])];
       setActiveJobs(combined);
@@ -33,111 +34,132 @@ export const ActiveJobsPage = () => {
   const handleCancel = async (jobId) => {
     if (!window.confirm('Cancel this running/queued job?')) return;
     try {
+      setCancellingId(jobId);
       await cancelJob(jobId);
       fetchActiveJobs();
     } catch (err) {
       alert(`Cancel failed: ${err.message}`);
+    } finally {
+      setCancellingId(null);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#D8DEE4] pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+          <h1 className="text-xl font-semibold text-app-text tracking-tight flex items-center gap-2">
             Active Processing Pipeline
-            <span className="flex h-2.5 w-2.5 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500"></span>
-            </span>
+            <span className="w-2 h-2 bg-[#2563EB] rounded-none animate-pulse" />
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Real-time live progress updates polled directly from the microservice event streams.
+          <p className="text-xs text-app-muted mt-0.5">
+            Real-time telemetry and execution state for queued and running background jobs.
           </p>
         </div>
-        <span className="text-xs font-mono text-slate-400 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700">
-          Polling: 2s interval
-        </span>
+        <div className="flex items-center space-x-2 text-xs">
+          <span className="text-app-muted font-mono">Poll: 2s</span>
+          <button
+            onClick={fetchActiveJobs}
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-text rounded-xs"
+          >
+            <RefreshCw className="w-3 h-3 text-app-muted" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {loading && activeJobs.length === 0 ? (
-        <div className="text-center py-16 text-slate-400 text-sm">Loading active queue...</div>
+        <div className="bg-white border border-[#D8DEE4] rounded-xs py-12 text-center text-xs text-app-muted">
+          Loading active pipeline telemetry...
+        </div>
       ) : activeJobs.length === 0 ? (
-        <div className="text-center py-16 bg-slate-800/30 border border-dashed border-slate-700 rounded-2xl">
-          <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-white">All Queues Idle</h3>
-          <p className="text-xs text-slate-400 mt-1">There are currently no active or queued file processing jobs.</p>
-          <div className="mt-5 flex items-center justify-center gap-3">
+        <div className="bg-white border border-[#D8DEE4] rounded-xs p-10 text-center space-y-3">
+          <CheckCircle2 className="w-8 h-8 text-[#16835D] mx-auto" />
+          <div>
+            <h3 className="text-sm font-semibold text-app-text">All Queues Idle</h3>
+            <p className="text-xs text-app-muted mt-1">There are currently no active or queued background jobs.</p>
+          </div>
+          <div className="pt-2 flex justify-center gap-2">
             <Link
               to="/config"
-              className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors"
+              className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-medium rounded-xs"
             >
               Start New Job
             </Link>
             <Link
               to="/history"
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors border border-slate-700"
+              className="px-3 py-1.5 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-text text-xs font-medium rounded-xs"
             >
-              View Processing History
+              View History
             </Link>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {activeJobs.map((job) => (
-            <div
-              key={job.id}
-              className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-5 space-y-4 hover:border-slate-600 transition-colors shadow-lg"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <StatusBadge status={job.status} />
-                    <span className="text-sm font-bold text-white font-mono">
-                      {job.file?.originalName || 'Dataset'}
-                    </span>
-                    <span className="text-xs text-slate-500 font-mono">
-                      (ID: {job.id.substring(0, 8)}...)
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    Started: {job.startedAt ? new Date(job.startedAt).toLocaleTimeString() : 'Waiting in BullMQ queue...'}
-                  </p>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => handleCancel(job.id)}
-                    className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/20 transition-colors"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Cancel</span>
-                  </button>
-                  <Link
-                    to={`/jobs/${job.id}`}
-                    className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors"
-                  >
-                    <span>View Live Details</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Live Stage & Progress Bar */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-sky-400 capitalize flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Stage: {job.currentStage ? job.currentStage.replace(/_/g, ' ') : 'Queued'}
-                  </span>
-                  <span className="font-mono text-slate-300">
-                    {job.processedRecords ? job.processedRecords.toLocaleString() : 0} records processed
-                  </span>
-                </div>
-                <ProgressBar progress={job.progress} showLabel={false} />
-              </div>
-            </div>
-          ))}
+        <div className="bg-white border border-[#D8DEE4] rounded-xs overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#D8DEE4] bg-[#FAFAFA] text-xs font-semibold uppercase tracking-wider text-app-muted">
+            Active Jobs ({activeJobs.length})
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#D8DEE4] text-app-muted font-semibold uppercase tracking-wider text-[11px] bg-[#FAFAFA]">
+                  <th className="py-2.5 px-4">Job ID</th>
+                  <th className="py-2.5 px-4">Dataset</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4">Current Stage</th>
+                  <th className="py-2.5 px-4 w-48">Progress</th>
+                  <th className="py-2.5 px-4">Processed</th>
+                  <th className="py-2.5 px-4">Started</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAECEF]">
+                {activeJobs.map((job) => (
+                  <tr key={job.id} className="hover:bg-app-hover transition-colors">
+                    <td className="py-3 px-4 font-mono font-medium text-app-text">
+                      <Link to={`/jobs/${job.id}`} className="text-primary hover:underline">
+                        {job.jobId || job.id.substring(0, 8)}
+                      </Link>
+                    </td>
+                    <td className="py-3 px-4 text-app-text max-w-xs truncate" title={job.file?.originalName}>
+                      {job.file?.originalName || 'In-memory dataset'}
+                    </td>
+                    <td className="py-3 px-4">
+                      <StatusBadge status={job.status} />
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[11px] text-app-muted capitalize">
+                      {job.currentStage ? job.currentStage.replace(/_/g, ' ') : 'Queued'}
+                    </td>
+                    <td className="py-3 px-4">
+                      <ProgressBar progress={job.progress} stage="" showLabel={true} />
+                    </td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-app-muted">
+                      {job.processedRecords != null ? job.processedRecords.toLocaleString() : '-'}
+                    </td>
+                    <td className="py-3 px-4 text-app-muted font-mono tabular-nums text-[11px]">
+                      {job.startedAt ? new Date(job.startedAt).toLocaleTimeString() : '-'}
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-1.5">
+                      <Link
+                        to={`/jobs/${job.id}`}
+                        className="px-2 py-1 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-text text-[11px] font-medium rounded-xs"
+                      >
+                        Inspect
+                      </Link>
+                      <button
+                        onClick={() => handleCancel(job.id)}
+                        disabled={cancellingId === job.id}
+                        className="px-2 py-1 bg-white hover:bg-[#FDF2F2] border border-[#D8DEE4] text-[#CF3A3A] text-[11px] font-medium rounded-xs disabled:opacity-50"
+                      >
+                        {cancellingId === job.id ? 'Cancelling...' : 'Cancel'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

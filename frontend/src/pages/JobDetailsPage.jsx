@@ -6,16 +6,14 @@ import {
   CheckCircle2,
   AlertTriangle,
   Download,
-  FileCheck2,
   RotateCcw,
   Layers,
   ChevronRight,
-  Archive,
-  FileSpreadsheet,
-  FileJson,
-  FileCode,
   ShieldAlert,
-  Loader2
+  Loader2,
+  RefreshCw,
+  Archive,
+  ArrowLeft
 } from 'lucide-react';
 import { getJobDetails, getJobErrors, getJobSummary, retryJob } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
@@ -29,18 +27,19 @@ export const JobDetailsPage = () => {
   const [errors, setErrors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('artifacts');
+  const [retrying, setRetrying] = useState(false);
 
   const fetchJob = async () => {
     try {
       const res = await getJobDetails(id);
       if (res.success) {
         setJob(res.data);
-        if (res.data.status === 'completed') {
+        if (res.data.status?.toLowerCase() === 'completed') {
           try {
             const sumRes = await getJobSummary(id);
             if (sumRes.success) setSummaryData(sumRes.data);
           } catch {
-            // Summary file might be optional
+            // Summary is optional
           }
         }
       }
@@ -64,7 +63,7 @@ export const JobDetailsPage = () => {
     fetchJob();
     fetchErrors();
     const interval = setInterval(() => {
-      if (job?.status === 'processing' || job?.status === 'queued') {
+      if (job?.status?.toLowerCase() === 'processing' || job?.status?.toLowerCase() === 'queued') {
         fetchJob();
       }
     }, 2000);
@@ -73,11 +72,13 @@ export const JobDetailsPage = () => {
 
   const handleRetry = async () => {
     try {
+      setRetrying(true);
       await retryJob(id);
-      alert('Job re-enqueued for retry');
       fetchJob();
     } catch (err) {
       alert(`Retry failed: ${err.message}`);
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -89,275 +90,224 @@ export const JobDetailsPage = () => {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
   };
 
-  const getArtifactIcon = (type, name) => {
-    if (name.endsWith('.pdf')) return FileText;
-    if (name.endsWith('.zip')) return Archive;
-    if (name.endsWith('.xlsx')) return FileSpreadsheet;
-    if (name.endsWith('.json') || name.endsWith('.jsonl')) return FileJson;
-    return FileCheck2;
-  };
-
   if (loading && !job) {
-    return <div className="text-center py-20 text-slate-400 text-sm">Loading job telemetry...</div>;
+    return <div className="py-16 text-center text-xs text-app-muted">Loading job details...</div>;
   }
 
   if (!job) {
     return (
-      <div className="text-center py-20">
-        <p className="text-sm font-semibold text-rose-400">Job not found</p>
-        <Link to="/history" className="text-xs text-sky-400 mt-2 inline-block">Return to History</Link>
+      <div className="py-16 text-center text-xs text-app-muted">
+        <p>Job record not found.</p>
+        <Link to="/history" className="text-primary hover:underline mt-2 inline-block">
+          Return to History
+        </Link>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* Breadcrumb & Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-800">
-        <div>
-          <div className="flex items-center space-x-2 text-xs text-slate-400 mb-1">
-            <Link to="/history" className="hover:text-slate-200">Processing History</Link>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-slate-300 font-mono">{job.id.substring(0, 8)}...</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              {job.file?.originalName || 'Dataset Execution'}
-            </h1>
-            <StatusBadge status={job.status} />
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-mono">
-            Job ID: {job.id}
-          </p>
-        </div>
+  const results = job.results || [];
 
-        <div className="flex items-center space-x-3">
-          {job.status === 'failed' && (
+  return (
+    <div className="space-y-6 max-w-6xl">
+      {/* Navigation Breadcrumb & Actions */}
+      <div className="flex items-center justify-between border-b border-[#D8DEE4] pb-3 text-xs">
+        <div className="flex items-center space-x-2 text-app-muted">
+          <Link to="/history" className="hover:text-app-text flex items-center gap-1">
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Processing History</span>
+          </Link>
+          <span>/</span>
+          <span className="font-mono text-app-text font-semibold">{job.jobId || job.id}</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          {['failed', 'cancelled'].includes(job.status?.toLowerCase()) && (
             <button
               onClick={handleRetry}
-              className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
+              disabled={retrying}
+              className="px-2.5 py-1 bg-primary hover:bg-primary-hover text-white font-medium rounded-xs transition-colors flex items-center gap-1.5"
             >
-              <RotateCcw className="w-4 h-4" />
-              <span>Retry Job</span>
+              <RotateCcw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} />
+              <span>Retry Pipeline</span>
             </button>
           )}
-
-          {job.status === 'completed' && (
-            <a
-              href={`http://localhost:5000/api/reports/download/${job.id}/results_package.zip`}
-              className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-colors shadow-lg shadow-sky-600/20"
-            >
-              <Archive className="w-4 h-4" />
-              <span>Download ZIP Package</span>
-            </a>
-          )}
+          <button
+            onClick={fetchJob}
+            className="p-1 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-muted rounded-xs"
+            title="Refresh"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* Progress & Live Stage Banner (if processing) */}
-      {(job.status === 'processing' || job.status === 'queued') && (
-        <div className="bg-slate-800/70 border border-sky-500/40 rounded-xl p-5 space-y-3">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-sky-400 flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Current Stage: {job.currentStage ? job.currentStage.replace(/_/g, ' ') : 'Queued'}
-            </span>
-            <span className="font-mono text-slate-300">
-              {job.processedRecords?.toLocaleString() || 0} records processed
+      {/* Primary Header Card */}
+      <div className="bg-white border border-[#D8DEE4] rounded-xs p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EAECEF] pb-4">
+          <div>
+            <div className="flex items-center space-x-3">
+              <h1 className="text-lg font-semibold text-app-text font-mono tracking-tight">
+                {job.jobId || job.id}
+              </h1>
+              <StatusBadge status={job.status} />
+            </div>
+            <p className="text-xs text-app-muted mt-1">
+              Source: <span className="font-medium text-app-text">{job.file?.originalName || 'In-memory source'}</span>
+              {job.file?.fileSize && (
+                <span className="font-mono ml-2 text-[11px]">({formatBytes(job.file.fileSize)})</span>
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-6 text-xs text-app-muted border-t sm:border-t-0 pt-2 sm:pt-0">
+            <div>
+              <span className="block text-[11px] text-[#8C959F]">Submitted</span>
+              <span className="font-mono text-app-text">
+                {job.createdAt ? new Date(job.createdAt).toLocaleTimeString() : '-'}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[11px] text-[#8C959F]">Retries</span>
+              <span className="font-mono text-app-text">{job.retryCount || 0} / {job.maxRetries || 3}</span>
+            </div>
+            <div>
+              <span className="block text-[11px] text-[#8C959F]">Engine</span>
+              <span className="font-mono text-app-text">BullMQ Worker</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Progress Bar */}
+        <div>
+          <ProgressBar
+            progress={job.progress || 0}
+            stage={job.currentStage || job.status}
+            showLabel={true}
+          />
+        </div>
+
+        {/* Failure banner if failed */}
+        {job.errorMessage && (
+          <div className="p-3 bg-[#FDF2F2] border border-[#FAC7C7] text-xs text-[#CF3A3A] rounded-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-semibold">Execution Failure:</strong> {job.errorMessage}
+            </div>
+          </div>
+        )}
+
+        {/* Record Processing Counts Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
+          <div className="p-2.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs">
+            <span className="text-[11px] text-app-muted block">Total Ingested</span>
+            <span className="text-base font-semibold font-mono text-app-text tabular-nums">
+              {(job.totalRecords || 0).toLocaleString()}
             </span>
           </div>
-          <ProgressBar progress={job.progress} showLabel={false} />
-        </div>
-      )}
-
-      {/* Execution KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Records</p>
-          <p className="text-xl font-bold text-white mt-1 font-mono">
-            {(job.totalRecords || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Valid Records</p>
-          <p className="text-xl font-bold text-emerald-400 mt-1 font-mono">
-            {(job.successfulRecords || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-rose-400 uppercase tracking-wider">Invalid Records</p>
-          <p className="text-xl font-bold text-rose-400 mt-1 font-mono">
-            {(job.failedRecords || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Duplicates</p>
-          <p className="text-xl font-bold text-amber-400 mt-1 font-mono">
-            {(job.duplicateRecords || 0).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">Execution Time</p>
-          <p className="text-xl font-bold text-indigo-300 mt-1 font-mono">
-            {job.durationMs ? `${(job.durationMs / 1000).toFixed(2)}s` : '-'}
-          </p>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-4">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Error Logs</p>
-          <p className="text-xl font-bold text-slate-300 mt-1 font-mono">
-            {job.errorCount || 0}
-          </p>
+          <div className="p-2.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs">
+            <span className="text-[11px] text-app-muted block">Processed Records</span>
+            <span className="text-base font-semibold font-mono text-app-text tabular-nums">
+              {(job.processedRecords || 0).toLocaleString()}
+            </span>
+          </div>
+          <div className="p-2.5 bg-[#EDF7F2] border border-[#BDE4D2] rounded-xs">
+            <span className="text-[11px] text-[#16835D] block">Valid Cleaned</span>
+            <span className="text-base font-semibold font-mono text-[#16835D] tabular-nums">
+              {(job.validRecords != null ? job.validRecords : job.processedRecords || 0).toLocaleString()}
+            </span>
+          </div>
+          <div className="p-2.5 bg-[#FDF2F2] border border-[#FAC7C7] rounded-xs">
+            <span className="text-[11px] text-[#CF3A3A] block">Invalid / Quarantined</span>
+            <span className="text-base font-semibold font-mono text-[#CF3A3A] tabular-nums">
+              {(job.invalidRecords || 0).toLocaleString()}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Pipeline Stage Timeline */}
-      {job.operations && job.operations.length > 0 && (
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-5">
-          <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
-            Pipeline Stage Execution Sequence
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {job.operations.map((op) => (
-              <div
-                key={op.id}
-                className="bg-slate-900/60 border border-slate-800 rounded-lg p-3 text-xs space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white capitalize">
-                    {op.operationOrder}. {op.operationName.replace(/_/g, ' ')}
-                  </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono">
-                    {op.status}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-400 font-mono text-[11px]">
-                  <span>In: {op.recordsIn?.toLocaleString() || 0}</span>
-                  <span>Out: {op.recordsOut?.toLocaleString() || 0}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Tabs Navigation */}
-      <div className="border-b border-slate-800 flex space-x-6 text-sm">
+      {/* Tabs */}
+      <div className="border-b border-[#D8DEE4] flex space-x-4 text-xs font-medium">
         <button
           onClick={() => setActiveTab('artifacts')}
-          className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
+          className={`pb-2 transition-colors border-b-2 -mb-[1px] ${
             activeTab === 'artifacts'
-              ? 'text-sky-400 border-b-2 border-sky-400'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'border-primary text-app-text font-semibold'
+              : 'border-transparent text-app-muted hover:text-app-text'
           }`}
         >
-          <Download className="w-4 h-4" />
-          <span>Downloadable Results ({job.results?.length || 0})</span>
+          Downloadable Artifacts ({results.length})
         </button>
-
+        <button
+          onClick={() => setActiveTab('operations')}
+          className={`pb-2 transition-colors border-b-2 -mb-[1px] ${
+            activeTab === 'operations'
+              ? 'border-primary text-app-text font-semibold'
+              : 'border-transparent text-app-muted hover:text-app-text'
+          }`}
+        >
+          Pipeline Config ({job.jobOperations?.length || 0})
+        </button>
         <button
           onClick={() => setActiveTab('errors')}
-          className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
+          className={`pb-2 transition-colors border-b-2 -mb-[1px] ${
             activeTab === 'errors'
-              ? 'text-sky-400 border-b-2 border-sky-400'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'border-primary text-app-text font-semibold'
+              : 'border-transparent text-app-muted hover:text-app-text'
           }`}
         >
-          <ShieldAlert className="w-4 h-4" />
-          <span>Validation Error Logs ({job.errorCount || 0})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('summary')}
-          className={`pb-3 font-semibold transition-colors flex items-center gap-2 ${
-            activeTab === 'summary'
-              ? 'text-sky-400 border-b-2 border-sky-400'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <FileCheck2 className="w-4 h-4" />
-          <span>Column Metrics Analysis</span>
+          Quarantined Records ({errors.length})
         </button>
       </div>
 
-      {/* TAB 1: Generated Artifacts & Results */}
+      {/* Tab 1: Artifacts & Downloads */}
       {activeTab === 'artifacts' && (
-        <div className="space-y-4">
-          {!job.results || job.results.length === 0 ? (
-            <div className="text-center py-12 text-xs text-slate-500">
-              No artifacts generated yet. They will appear here once the pipeline finishes.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {job.results.map((res) => {
-                const Icon = getArtifactIcon(res.fileType, res.fileName);
-                return (
-                  <div
-                    key={res.id}
-                    className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between hover:border-slate-600 transition-colors shadow-lg"
-                  >
-                    <div className="flex items-start space-x-3 mb-4">
-                      <div className="p-2.5 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white truncate" title={res.fileName}>
-                          {res.fileName}
-                        </p>
-                        <p className="text-xs text-slate-400 font-mono mt-0.5">
-                          {formatBytes(res.fileSize)}
-                          {res.recordCount ? ` • ${res.recordCount.toLocaleString()} rows` : ''}
-                        </p>
-                        <span className="inline-block mt-2 text-[10px] px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono">
-                          {res.fileType}
-                        </span>
-                      </div>
-                    </div>
-
-                    <a
-                      href={`http://localhost:5000${res.downloadUrl}`}
-                      className="w-full flex items-center justify-center space-x-1.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download File</span>
-                    </a>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: Error Logs */}
-      {activeTab === 'errors' && (
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl overflow-hidden shadow-lg">
-          {errors.length === 0 ? (
-            <div className="text-center py-12 text-xs text-slate-400">
-              No validation errors recorded. All evaluated records passed successfully!
+        <div className="bg-white border border-[#D8DEE4] rounded-xs overflow-hidden">
+          {results.length === 0 ? (
+            <div className="py-12 text-center text-xs text-app-muted">
+              {job.status?.toLowerCase() === 'completed'
+                ? 'No artifacts generated for this job.'
+                : 'Artifacts will appear here once the worker completes the pipeline.'}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/60 border-b border-slate-700 text-slate-400">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Row #</th>
-                    <th className="py-3 px-4 font-semibold">Column</th>
-                    <th className="py-3 px-4 font-semibold">Error Code</th>
-                    <th className="py-3 px-4 font-semibold">Reason</th>
+                <thead>
+                  <tr className="border-b border-[#D8DEE4] bg-[#FAFAFA] text-app-muted font-semibold uppercase tracking-wider text-[11px]">
+                    <th className="py-2.5 px-4">Artifact Name</th>
+                    <th className="py-2.5 px-4">File Type</th>
+                    <th className="py-2.5 px-4">MIME Type</th>
+                    <th className="py-2.5 px-4">File Size</th>
+                    <th className="py-2.5 px-4">Generated</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800 font-mono">
-                  {errors.map((err) => (
-                    <tr key={err.id} className="hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4 text-slate-300">{err.rowNumber}</td>
-                      <td className="py-2.5 px-4 text-sky-400">{err.columnName}</td>
-                      <td className="py-2.5 px-4 text-rose-400">{err.errorCode}</td>
-                      <td className="py-2.5 px-4 text-slate-300 font-sans">{err.errorMessage}</td>
+                <tbody className="divide-y divide-[#EAECEF]">
+                  {results.map((res) => (
+                    <tr key={res.id} className="hover:bg-app-hover transition-colors">
+                      <td className="py-2.5 px-4 font-mono font-medium text-app-text">
+                        {res.fileName}
+                      </td>
+                      <td className="py-2.5 px-4 uppercase font-mono text-[11px] text-app-muted">
+                        {res.fileType ? res.fileType.replace(/_/g, ' ') : '-'}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-[11px] text-app-muted">
+                        {res.mimeType}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-app-muted">
+                        {formatBytes(res.fileSize)}
+                      </td>
+                      <td className="py-2.5 px-4 text-app-muted font-mono tabular-nums text-[11px]">
+                        {res.createdAt ? new Date(res.createdAt).toLocaleTimeString() : '-'}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <a
+                          href={res.downloadUrl}
+                          download
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-app-hover border border-[#D8DEE4] text-primary font-medium rounded-xs text-[11px]"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Download</span>
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -367,50 +317,70 @@ export const JobDetailsPage = () => {
         </div>
       )}
 
-      {/* TAB 3: Column Summary Analysis */}
-      {activeTab === 'summary' && (
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-5">
-          {!summaryData?.columnSummaries ? (
-            <div className="text-center py-12 text-xs text-slate-500">
-              Summary metrics data not yet available for this job.
+      {/* Tab 2: Operations Stack */}
+      {activeTab === 'operations' && (
+        <div className="bg-white border border-[#D8DEE4] rounded-xs p-4 space-y-3">
+          <div className="text-xs font-semibold uppercase tracking-wider text-app-muted border-b border-[#D8DEE4] pb-2">
+            Configured Processing Pipeline
+          </div>
+          {(!job.jobOperations || job.jobOperations.length === 0) ? (
+            <div className="py-6 text-center text-xs text-app-muted">
+              No operation metadata recorded.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {job.jobOperations.map((op, idx) => (
+                <div key={op.id || idx} className="p-3 bg-[#FAFAFA] border border-[#D8DEE4] rounded-xs text-xs space-y-1">
+                  <div className="flex items-center justify-between font-semibold text-app-text">
+                    <span className="capitalize">{idx + 1}. {op.operationType ? op.operationType.replace(/_/g, ' ') : 'Operation'}</span>
+                    <span className="font-mono text-[11px] text-app-muted">Sequence #{op.executionOrder || idx + 1}</span>
+                  </div>
+                  <pre className="text-[11px] font-mono text-app-muted bg-white p-2 border border-[#EAECEF] rounded-xs overflow-x-auto">
+                    {JSON.stringify(op.parameters, null, 2)}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Quarantined Error Records */}
+      {activeTab === 'errors' && (
+        <div className="bg-white border border-[#D8DEE4] rounded-xs overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#D8DEE4] bg-[#FAFAFA] text-xs font-semibold uppercase tracking-wider text-app-muted">
+            Quarantine Audit Log ({errors.length})
+          </div>
+          {errors.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#16835D]">
+              <CheckCircle2 className="w-6 h-6 mx-auto mb-2 text-[#16835D]" />
+              <span>Zero records failed validation rules in this run.</span>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/60 border-b border-slate-700 text-slate-400">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Column</th>
-                    <th className="py-3 px-4 font-semibold">Type</th>
-                    <th className="py-3 px-4 font-semibold">Missing Values</th>
-                    <th className="py-3 px-4 font-semibold">Unique Values</th>
-                    <th className="py-3 px-4 font-semibold">Numeric Stats (Min / Max / Avg)</th>
+                <thead>
+                  <tr className="border-b border-[#D8DEE4] bg-[#FAFAFA] text-app-muted font-semibold uppercase tracking-wider text-[11px]">
+                    <th className="py-2 px-4">Row #</th>
+                    <th className="py-2 px-4">Column Name</th>
+                    <th className="py-2 px-4">Offending Value</th>
+                    <th className="py-2 px-4">Reason for Quarantine</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {Object.entries(summaryData.columnSummaries).map(([col, stats]) => (
-                    <tr key={col} className="hover:bg-slate-800/40">
-                      <td className="py-3 px-4 font-mono font-medium text-white">{col}</td>
-                      <td className="py-3 px-4 text-slate-400">
-                        {stats.isNumeric ? (
-                          <span className="text-sky-400">Numeric</span>
-                        ) : (
-                          <span className="text-slate-300">Text / Categorical</span>
-                        )}
+                <tbody className="divide-y divide-[#EAECEF]">
+                  {errors.map((err) => (
+                    <tr key={err.id} className="hover:bg-[#FDF2F2]/40 transition-colors">
+                      <td className="py-2 px-4 font-mono tabular-nums text-app-muted">
+                        {err.rowNumber}
                       </td>
-                      <td className="py-3 px-4 text-slate-300 font-mono">
-                        {stats.missingValues} ({stats.missingPercentage}%)
+                      <td className="py-2 px-4 font-mono font-medium text-app-text">
+                        {err.columnName || '-'}
                       </td>
-                      <td className="py-3 px-4 text-slate-300 font-mono">
-                        {stats.uniqueValues.toLocaleString()}
+                      <td className="py-2 px-4 font-mono text-[11px] text-[#CF3A3A] max-w-xs truncate">
+                        {err.invalidValue || '(empty)'}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-300">
-                        {stats.numericMetrics ? (
-                          <span>
-                            Min: {stats.numericMetrics.min} | Max: {stats.numericMetrics.max} | Avg: {stats.numericMetrics.avg}
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">-</span>
-                        )}
+                      <td className="py-2 px-4 text-app-muted">
+                        {err.errorMessage}
                       </td>
                     </tr>
                   ))}

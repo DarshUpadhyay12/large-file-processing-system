@@ -2,17 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
-  PlayCircle,
+  Play,
   CheckCircle2,
   XCircle,
   Clock,
-  TrendingUp,
-  UploadCloud,
-  ArrowRight,
   RefreshCw,
-  HardDrive
+  Plus,
+  ArrowRight,
+  Server,
+  Database,
+  Cpu
 } from 'lucide-react';
-import { getJobMetrics, getJobs } from '../api/client';
+import { getJobMetrics, getJobs, getSystemHealth } from '../api/client';
 import { MetricCard } from '../components/MetricCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { ProgressBar } from '../components/ProgressBar';
@@ -24,21 +25,25 @@ export const DashboardPage = () => {
     completedJobs: 0,
     failedJobs: 0,
     activeJobs: 0,
+    pendingJobs: 0,
     queuedJobs: 0,
     successRate: 0
   });
   const [recentJobs, setRecentJobs] = useState([]);
+  const [healthData, setHealthData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [metricsRes, jobsRes] = await Promise.all([
+      const [metricsRes, jobsRes, healthRes] = await Promise.all([
         getJobMetrics(),
-        getJobs({ limit: 8 })
+        getJobs({ limit: 8 }),
+        getSystemHealth().catch(() => null)
       ]);
-      if (metricsRes.success) setMetrics(metricsRes.data);
-      if (jobsRes.success) setRecentJobs(jobsRes.data);
+      if (metricsRes?.success) setMetrics(metricsRes.data);
+      if (jobsRes?.success) setRecentJobs(jobsRes.data);
+      if (healthRes) setHealthData(healthRes);
     } catch (err) {
       console.error('Failed to fetch dashboard data:', err);
     } finally {
@@ -52,178 +57,249 @@ export const DashboardPage = () => {
     return () => clearInterval(interval);
   }, []);
 
+  const queueInfo = healthData?.services?.['processing-service']?.queue || {
+    active: metrics.activeJobs || 0,
+    waiting: metrics.pendingJobs || 0,
+    completed: metrics.completedJobs || 0,
+    failed: metrics.failedJobs || 0
+  };
+
   return (
     <div className="space-y-6">
-      {/* Page Title & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      {/* Header bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#D8DEE4] pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">System Dashboard</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Real-time telemetry and metrics for large-scale file processing pipelines.
+          <h1 className="text-xl font-semibold text-app-text tracking-tight">System Overview</h1>
+          <p className="text-xs text-app-muted mt-0.5">
+            Operational metrics, asynchronous queue activity, and recent background jobs.
           </p>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-2">
           <button
             onClick={fetchData}
             disabled={loading}
-            className="flex items-center space-x-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm font-medium transition-colors"
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-app-hover border border-[#D8DEE4] text-app-text text-xs font-medium rounded-xs transition-colors"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-app-muted ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
           <Link
             to="/upload"
-            className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-colors shadow-lg shadow-sky-600/20"
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-medium rounded-xs transition-colors"
           >
-            <UploadCloud className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>New Processing Job</span>
           </Link>
         </div>
       </div>
 
-      {/* KPI Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Primary KPI Metrics Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <MetricCard
-          title="Total Uploaded Files"
-          value={metrics.totalFiles}
-          subtitle="CSV & XLSX files stored"
-          icon={FileText}
-          color="indigo"
-        />
-        <MetricCard
-          title="Total Jobs Run"
+          title="Total Jobs"
           value={metrics.totalJobs}
-          subtitle={`${metrics.successRate}% pipeline success rate`}
-          icon={TrendingUp}
-          color="sky"
+          subtitle="All recorded pipelines"
+          icon={FileText}
         />
         <MetricCard
-          title="Completed Jobs"
+          title="Active"
+          value={metrics.activeJobs}
+          subtitle="Currently running"
+          icon={Play}
+        />
+        <MetricCard
+          title="Pending"
+          value={metrics.pendingJobs || metrics.queuedJobs}
+          subtitle="Awaiting worker"
+          icon={Clock}
+        />
+        <MetricCard
+          title="Completed"
           value={metrics.completedJobs}
-          subtitle="Processed and ready to download"
+          subtitle={`${metrics.successRate}% success rate`}
           icon={CheckCircle2}
-          color="emerald"
         />
         <MetricCard
-          title="Active & Queued"
-          value={metrics.activeJobs + metrics.queuedJobs}
-          subtitle={`${metrics.activeJobs} processing, ${metrics.queuedJobs} queued`}
-          icon={PlayCircle}
-          color="amber"
+          title="Failed"
+          value={metrics.failedJobs}
+          subtitle="Recoverable errors"
+          icon={XCircle}
+        />
+        <MetricCard
+          title="Files Stored"
+          value={metrics.totalFiles}
+          subtitle="CSV & XLSX uploads"
+          icon={Database}
         />
       </div>
 
-      {/* Quick Action & Architecture Banner */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-slate-800/50 border border-slate-700/60 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-white">Recent Processing Activity</h2>
-            <Link to="/history" className="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1">
-              View All History <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+      {/* Telemetry and Queue Overview */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* BullMQ Queue Stats */}
+        <div className="bg-white border border-[#D8DEE4] rounded-xs p-4">
+          <div className="flex items-center justify-between border-b border-[#D8DEE4] pb-2.5 mb-3">
+            <span className="text-xs font-semibold text-app-text flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-app-muted" />
+              Queue Telemetry (BullMQ)
+            </span>
+            <span className="text-[11px] font-mono text-app-muted">background-job-queue</span>
           </div>
-
-          {recentJobs.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-slate-700 rounded-lg">
-              <FileText className="w-10 h-10 text-slate-500 mx-auto mb-3" />
-              <p className="text-sm font-medium text-slate-300">No processing jobs recorded yet</p>
-              <p className="text-xs text-slate-500 mt-1">Upload a CSV or Excel file to launch a pipeline.</p>
-              <Link
-                to="/upload"
-                className="inline-flex items-center gap-2 mt-4 px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition-colors"
-              >
-                <UploadCloud className="w-4 h-4" /> Upload File
-              </Link>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">Active Workers</span>
+              <span className="font-mono font-semibold text-app-text tabular-nums">{queueInfo.active}</span>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-700/80 text-slate-400">
-                    <th className="pb-3 font-semibold">Job ID</th>
-                    <th className="pb-3 font-semibold">File Name</th>
-                    <th className="pb-3 font-semibold">Status</th>
-                    <th className="pb-3 font-semibold">Progress</th>
-                    <th className="pb-3 font-semibold">Records</th>
-                    <th className="pb-3 font-semibold text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {recentJobs.map((job) => (
-                    <tr key={job.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 font-mono text-slate-300">
-                        {job.id.substring(0, 8)}...
-                      </td>
-                      <td className="py-3 text-slate-200 font-medium">
-                        {job.file?.originalName || 'Direct upload'}
-                      </td>
-                      <td className="py-3">
-                        <StatusBadge status={job.status} />
-                      </td>
-                      <td className="py-3 w-36">
-                        <ProgressBar progress={job.progress} showLabel={false} />
-                      </td>
-                      <td className="py-3 font-mono text-slate-400">
-                        {job.processedRecords ? job.processedRecords.toLocaleString() : (job.totalRecords || 0).toLocaleString()}
-                      </td>
-                      <td className="py-3 text-right">
-                        <Link
-                          to={`/jobs/${job.id}`}
-                          className="px-2.5 py-1 rounded bg-slate-700/60 hover:bg-slate-700 text-sky-400 text-xs font-medium transition-colors"
-                        >
-                          Details
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">Waiting Jobs</span>
+              <span className="font-mono font-semibold text-app-text tabular-nums">{queueInfo.waiting}</span>
             </div>
-          )}
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">Completed in Queue</span>
+              <span className="font-mono font-semibold text-[#16835D] tabular-nums">{queueInfo.completed}</span>
+            </div>
+            <div className="flex items-center justify-between py-1">
+              <span className="text-app-muted">Failed in Queue</span>
+              <span className="font-mono font-semibold text-[#CF3A3A] tabular-nums">{queueInfo.failed}</span>
+            </div>
+          </div>
         </div>
 
-        {/* System Overview Sidecard */}
-        <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-6 flex flex-col justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-white mb-2">Microservice Architecture</h3>
-            <p className="text-xs text-slate-400 leading-relaxed mb-4">
-              Decoupled services communicate through event queues and REST APIs with zero whole-file memory buffering.
-            </p>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-300">File Ingestion</span>
-                <span className="font-mono text-sky-400">Port 5001</span>
-              </div>
-              <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-300">Processing Orchestrator</span>
-                <span className="font-mono text-sky-400">Port 5002</span>
-              </div>
-              <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-300">Job Tracking & History</span>
-                <span className="font-mono text-sky-400">Port 5003</span>
-              </div>
-              <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-300">Report & Archive Service</span>
-                <span className="font-mono text-sky-400">Port 5004</span>
-              </div>
-              <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <span className="text-slate-300">BullMQ Background Worker</span>
-                <span className="text-emerald-400 font-medium">Independent</span>
-              </div>
+        {/* Worker & Service Topology */}
+        <div className="bg-white border border-[#D8DEE4] rounded-xs p-4">
+          <div className="flex items-center justify-between border-b border-[#D8DEE4] pb-2.5 mb-3">
+            <span className="text-xs font-semibold text-app-text flex items-center gap-1.5">
+              <Server className="w-3.5 h-3.5 text-app-muted" />
+              Service Status
+            </span>
+            <span className="text-[11px] font-medium text-[#16835D] bg-[#EDF7F2] border border-[#BDE4D2] px-1.5 py-0.2 rounded-xs">
+              Microservices Online
+            </span>
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">API Gateway</span>
+              <span className="font-mono text-app-text">Port 5000</span>
+            </div>
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">Job Management</span>
+              <span className="font-mono text-app-text">Port 5001</span>
+            </div>
+            <div className="flex items-center justify-between py-1 border-b border-[#F5F6F7]">
+              <span className="text-app-muted">File Service</span>
+              <span className="font-mono text-app-text">Port 5002</span>
+            </div>
+            <div className="flex items-center justify-between py-1">
+              <span className="text-app-muted">Processing & Reports</span>
+              <span className="font-mono text-app-text">Ports 5003 / 5004</span>
             </div>
           </div>
+        </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-700/80">
+        {/* Engine Capabilities */}
+        <div className="bg-white border border-[#D8DEE4] rounded-xs p-4">
+          <div className="flex items-center justify-between border-b border-[#D8DEE4] pb-2.5 mb-3">
+            <span className="text-xs font-semibold text-app-text">Streaming Pipeline Specs</span>
+            <span className="text-[11px] font-mono text-app-muted">6 Core Ops</span>
+          </div>
+          <ul className="text-xs text-app-muted space-y-1.5 leading-relaxed">
+            <li className="flex items-center gap-1.5">
+              <span className="w-1 h-1 bg-app-muted" />
+              <span>Deduplication with custom column hashing</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="w-1 h-1 bg-app-muted" />
+              <span>Regex & strict date/email/phone validation</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="w-1 h-1 bg-app-muted" />
+              <span>External K-way merge sort for 100K+ rows</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="w-1 h-1 bg-app-muted" />
+              <span>Summary analytics, PDF & ZIP report exports</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      {/* Recent Activity Table */}
+      <div className="bg-white border border-[#D8DEE4] rounded-xs">
+        <div className="px-4 py-3 border-b border-[#D8DEE4] flex items-center justify-between">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-app-muted">
+              Recent Processing Jobs
+            </h2>
+          </div>
+          <Link
+            to="/history"
+            className="text-xs font-medium text-primary hover:underline flex items-center gap-1"
+          >
+            <span>Full History</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {recentJobs.length === 0 ? (
+          <div className="py-12 text-center text-xs text-app-muted">
+            <p className="font-medium">No processing jobs recorded yet.</p>
+            <p className="text-[#8C959F] mt-1">Upload a dataset to run your first pipeline.</p>
             <Link
               to="/upload"
-              className="w-full flex items-center justify-center space-x-2 py-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 bg-primary text-white text-xs font-medium rounded-xs hover:bg-primary-hover"
             >
-              <UploadCloud className="w-4 h-4" />
-              <span>Start New Pipeline</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Upload Dataset</span>
             </Link>
           </div>
-        </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#D8DEE4] bg-[#FAFAFA] text-app-muted font-semibold uppercase tracking-wider text-[11px]">
+                  <th className="py-2.5 px-4">Job ID</th>
+                  <th className="py-2.5 px-4">Source File</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4 w-44">Progress</th>
+                  <th className="py-2.5 px-4">Records</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAECEF]">
+                {recentJobs.map((job) => (
+                  <tr key={job.id} className="hover:bg-app-hover transition-colors">
+                    <td className="py-2.5 px-4 font-mono font-medium text-app-text">
+                      <Link to={`/jobs/${job.id}`} className="text-primary hover:underline">
+                        {job.jobId || job.id.substring(0, 8)}
+                      </Link>
+                    </td>
+                    <td className="py-2.5 px-4 text-app-text max-w-xs truncate" title={job.file?.originalName}>
+                      {job.file?.originalName || 'Uploaded dataset'}
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <StatusBadge status={job.status} />
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <ProgressBar progress={job.progress} showLabel={false} />
+                    </td>
+                    <td className="py-2.5 px-4 font-mono tabular-nums text-app-muted">
+                      {job.processedRecords != null
+                        ? job.processedRecords.toLocaleString()
+                        : (job.totalRecords || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <Link
+                        to={`/jobs/${job.id}`}
+                        className="px-2 py-1 border border-[#D8DEE4] bg-white hover:bg-app-hover text-app-text font-medium rounded-xs text-[11px]"
+                      >
+                        Inspect
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
