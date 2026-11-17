@@ -1,0 +1,51 @@
+id,first_name,last_name,email,phone,department,salary,join_date
+1,Michael,Thomas,michael.thomas1@example.com,+1-716-684-2457,Marketing,71812,2026-12-06
+2,Mia,Smith,mia.smith2@company.org,+1-445-333-7243,Engineering,73047,2015-06-18
+3,Olivia,Moore,olivia.moore3@company.org,+1-850-460-3923,Product,47781,2019-08-06
+4,Olivia,Taylor,olivia.taylor4@global.net,+1-879-794-1547,Finance,85740,2015-09-03
+5,Ava,Wilson,ava.wilson5@company.org,+1-292-467-4839,Marketing,82066,2025-12-01
+6,Sophia,Johnson,sophia.johnson6@global.net,+1-578-383-2252,Finance,142625,2026-12-15
+7,Emma,Johnson,emma.johnson7@global.net,+1-617-351-3263,Product,152974,2023-05-22
+8,Alexander,Johnson,alexander.johnson8@company.org,+1-576-689-5731,Marketing,163298,2016-03-14
+9,William,Moore,william.moore9@techcorp.io,+1-222-577-6396,Finance,109813,2023-06-21
+10,William,Brown,william.brown10@example.com,+1-936-287-4477,Human Resources,104045,2017-11-11
+11,James,Anderson,james.anderson11@global.net,+1-738-792-8965,Human Resources,130696,2023-08-04
+12,Mia,Johnson,mia.johnson12@techcorp.io,+1-716-790-5123,Finance,182421,2023-11-20
+13,Olivia,Moore,olivia.moore13@company.org,+1-501-357-5019,Product,129450,2018-01-11
+14,Mia,Anderson,mia.anderson14@global.net,+1-452-722-9989,Human Resources,168885,2015-12-20
+15,Sophia,Anderson,sophia.anderson15@techcorp.io,+1-847-637-3486,Marketing,120858,2019-08-05
+16,Emma,Jackson,emma.jackson16@global.net,+1-671-206-4664,Finance,112180,2023-02-15
+17,John,Thomas,john.thomas17@techcorp.io,+1-377-565-3111,Human Resources,164148,2023-02-26
+18,Emma,Thomas,emma.thomas18@company.org,+1-912-772-4493,Human Resources,104407,2026-11-02
+19,William,Moore,william.moore19@company.org,+1-959-991-9943,Human Resources,133350,2020-08-12
+20,Emma,Jackson,emma.jackson20@example.com,+1-531-772-2534,Product,76551,2015-04-11
+21,Mia,Taylor,mia.taylor21@techcorp.io,+1-599-578-1461,Operations,113459,2016-02-16
+22,Emma,Johnson,emma.johnson22@global.net,+1-755-723-1363,Operations,152109,2020-01-23
+23,Sophia,Taylor,sophia.taylor23@example.com,+1-450-346-3306,Engineering,130258,2016-12-22
+24,Sophia,Miller,sophia.miller24@techcorp.io,+1-345-815-5160,Finance,165680,2017-12-20
+25,John,Brown,john.brown25@global.net,+1-473-345-6522,Sales,105037,2021-07-25
+26,Emma,Johnson,emma.johnson26@techcorp.io,+1-411-476-5731,Product,132540,2015-06-04
+27,William,Miller,william.miller27@example.com,+1-651-421-9708,Product,121291,2022-12-21
+28,Alexander,Wilson,alexander.wilson28@example.com,+1-291-766-6548,Engineering,180291,2016-04-23
+29,Ava,Brown,ava.brown29@global.net,+1-834-240-8493,Marketing,124583,2018-07-23
+30,Sophia,Taylor,sophia.taylor30@global.net,+1-388-254-2202,Operations,58987,2017-04-11
+31,Mia,Moore,mia.moore31@example.com,+1-248-609-6847,Finance,56442,2015-01-21
+32,Emma,Anderson,emma.anderson32@company.org,+1-959-825-4914,Engineering,69281,2024-06-17
+33,Ava,Taylor,ava.taylor33@example.com,+1-565-856-2818,Operations,128233,2024-03-20
+34,Emma,Brown,emma.brown34@global.net,+1-453-383-1273,Human Resources,116902,2016-01-01
+35,Olivia,Taylor,olivia.taylor35@techcorp.io,+1-274-780-9327,Engineering,129168,2022-03-18
+36,Alexander,Taylor,alexander.taylor36@techcorp.io,+1-313-989-2552,Finance,162145,2017-10-05
+37,Sophia,Johnson,sophia.johnson37@company.org,+1-754-220-2963,Engineering,170351,2026-11-08
+38,Michael,Moore,michael.moore38@techcorp.io,+1-616-947-5636,Human Resources,143294,2020-08-24
+39,William,Taylor,william.taylor39@company.org,+1-430-635-4166,Human Resources,97528,2017-11-10
+40,John,Thomas,john.thomas40@global.net,+1-620-484-3553,Human Resources,137006,2023-06-02
+41,Michael,Thomas,michael.thomas41@company.org,+1-620-226-5652,Operations,169655,2016-12-11
+42,Alexander,Smith,alexander.smith42@example.com,+1-874-945-4944,Sales,137574,2018-06-03
+43,Emma,Johnson,emma.johnson43@global.net,+1-537-241-1079,Marketing,72530,2023-02-10
+44,Alexander,Taylor,alexander.taylor44@company.org,+1-309-609-2176,Sales,116269,2017-11-16
+45,Alexander,Thomas,alexander.thomas45@company.org,+1-770-525-6448,Sales,110427,2019-06-24
+46,William,Miller,william.miller46@techcorp.io,+1-621-892-1051,Finance,62023,2020-06-08
+47,John,Thomas,john.thomas47@techcorp.io,+1-684-243-9050,Sales,86579,2016-09-15
+48,John,Moore,john.moore48@example.com,+1-788-958-5573,Product,166508,2025-02-15
+49,James,Thomas,james.thomas49@example.com,+1-595-535-6327,Finance,169942,2024-03-15
+50,Alexander,Smith,alexander.smith50@example.com,+1-931-261-9899,Marketing,52369,2016-11-18

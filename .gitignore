@@ -1,0 +1,12 @@
+node_modules/
+frontend/dist/
+uploads/*
+!uploads/.gitkeep
+outputs/*
+!outputs/.gitkeep
+temp/*
+!temp/.gitkeep
+.env
+*.log
+.DS_Store
+Thumbs.db

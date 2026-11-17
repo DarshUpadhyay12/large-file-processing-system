@@ -1,0 +1,36 @@
+config:
+  target: "http://localhost:5000"
+  phases:
+    - duration: 30
+      arrivalRate: 5
+      name: "Warm-up phase"
+    - duration: 60
+      arrivalRate: 20
+      rampTo: 50
+      name: "Sustained load phase"
+  defaults:
+    headers:
+      Accept: "application/json"
+
+scenarios:
+  - name: "Health and Metrics Query"
+    weight: 40
+    flow:
+      - get:
+          url: "/health"
+      - get:
+          url: "/api/jobs/metrics"
+
+  - name: "Job Listing & Status Monitoring"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/jobs?limit=10"
+      - get:
+          url: "/api/files?limit=10"
+
+  - name: "Swagger Documentation Query"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/docs/"

@@ -1,0 +1,92 @@
+import axios from 'axios';
+
+export const api = axios.create({
+  baseURL: '', // Uses Vite proxy to API Gateway on port 5000
+  timeout: 60000
+});
+
+// Files API
+export const uploadFile = async (file, onUploadProgress) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await api.post('/api/v1/files/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress
+  });
+  return response.data;
+};
+
+export const getFiles = async (page = 1, limit = 20) => {
+  const response = await api.get('/api/v1/files', { params: { page, limit } });
+  return response.data;
+};
+
+export const getFileDetails = async (id) => {
+  const response = await api.get(`/api/v1/files/${id}`);
+  return response.data;
+};
+
+export const deleteFile = async (id) => {
+  const response = await api.delete(`/api/v1/files/${id}`);
+  return response.data;
+};
+
+// Job Management API
+export const createProcessingJob = async (payload) => {
+  const response = await api.post('/api/v1/jobs', payload);
+  return response.data;
+};
+
+export const retryJob = async (id) => {
+  const response = await api.post(`/api/v1/jobs/${id}/retry`);
+  return response.data;
+};
+
+export const cancelJob = async (id) => {
+  const response = await api.post(`/api/v1/jobs/${id}/cancel`);
+  return response.data;
+};
+
+export const getJobMetrics = async () => {
+  const response = await api.get('/api/v1/jobs/metrics');
+  return response.data;
+};
+
+export const getJobs = async (params = {}) => {
+  const response = await api.get('/api/v1/jobs', { params });
+  return response.data;
+};
+
+export const getJobDetails = async (id) => {
+  const response = await api.get(`/api/v1/jobs/${id}`);
+  return response.data;
+};
+
+export const getJobStatus = async (id) => {
+  const response = await api.get(`/api/v1/jobs/${id}/status`);
+  return response.data;
+};
+
+export const getJobProgress = async (id) => {
+  const response = await api.get(`/api/v1/jobs/${id}/progress`);
+  return response.data;
+};
+
+export const getJobErrors = async (id, page = 1, limit = 50) => {
+  const response = await api.get(`/api/v1/jobs/${id}/errors`, { params: { page, limit } });
+  return response.data;
+};
+
+// Reports API
+export const getJobSummary = async (jobId) => {
+  const response = await api.get(`/api/v1/reports/jobs/${jobId}/summary`);
+  return response.data;
+};
+
+// Health API
+export const getSystemHealth = async () => {
+  const response = await api.get('/health');
+  return response.data;
+};
+
+export default api;

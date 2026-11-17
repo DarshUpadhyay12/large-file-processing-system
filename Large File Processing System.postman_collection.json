@@ -1,0 +1,500 @@
+{
+  "info": {
+    "_postman_id": "c7a82910-1845-4df6-9b55-d419b6748f21",
+    "name": "Large File Processing System",
+    "description": "Comprehensive Postman test collection for the microservice-based Large File / Background Job Processing System.\n\nExecution Order:\n1. Gateway Health Check\n2. Service Health Checks\n3. Upload File (saves fileId)\n4. Create Processing Job (saves jobId)\n5. Get Job Details\n6. Get Job Status\n7. Get Job Progress\n8. Get All Jobs\n9. Retry Failed Job\n10. Cancel Job\n11. Get Processing Results\n12. Download Output File\n13. Get Processing History\n14. Invalid File Upload (Negative Test)\n15. Invalid Job Request (Negative Test)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Gateway Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 or 503\", function () {",
+              "    pm.expect([200, 503]).to.include(pm.response.code);",
+              "});",
+              "pm.test(\"Gateway is healthy\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.gateway).to.eql(\"healthy\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Checks the API Gateway and aggregated downstream microservice health status."
+      }
+    },
+    {
+      "name": "2. Service Health Checks",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 or 503\", function () {",
+              "    pm.expect([200, 503]).to.include(pm.response.code);",
+              "});",
+              "pm.test(\"Downstream services map returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.services).to.be.an('object');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "health"]
+        },
+        "description": "Pings all downstream microservices (Job, File, Processing, Report) via Gateway."
+      }
+    },
+    {
+      "name": "3. Upload File",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"File upload response has valid ID and metadata\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property('id');",
+              "    pm.expect(jsonData.data).to.have.property('columnHeaders');",
+              "});",
+              "if (jsonData.data && jsonData.data.id) {",
+              "    pm.environment.set(\"fileId\", jsonData.data.id);",
+              "    console.log(\"Saved fileId:\", jsonData.data.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "tests/fixtures/small.csv"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/files/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "files", "upload"]
+        },
+        "description": "Uploads a CSV or Excel dataset file up to 500MB and automatically saves fileId to the environment."
+      }
+    },
+    {
+      "name": "4. Create Processing Job",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 202 Accepted\", function () {",
+              "    pm.response.to.have.status(202);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Job creation returns immediate ID and PENDING status\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property('status');",
+              "    pm.expect(jsonData.data.status).to.eql('PENDING');",
+              "});",
+              "if (jsonData.data) {",
+              "    var savedId = jsonData.data.id || jsonData.data.jobId;",
+              "    pm.environment.set(\"jobId\", savedId);",
+              "    console.log(\"Saved jobId:\", savedId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"jobType\": \"csv_excel_processing\",\n  \"fileId\": \"{{fileId}}\",\n  \"outputFormats\": [\"csv\", \"excel\", \"json\"],\n  \"operations\": {\n    \"cleaning\": {\n      \"enabled\": true,\n      \"trimWhitespace\": true\n    },\n    \"validation\": {\n      \"enabled\": true,\n      \"requiredFields\": [\"id\", \"email\"],\n      \"emailFields\": [\"email\"]\n    },\n    \"deduplication\": {\n      \"enabled\": true,\n      \"columns\": [\"email\"],\n      \"keep\": \"first\"\n    },\n    \"filtering\": {\n      \"enabled\": true,\n      \"conditions\": [\n        { \"column\": \"salary\", \"operator\": \"gte\", \"value\": \"40000\" }\n      ]\n    },\n    \"sorting\": {\n      \"enabled\": true,\n      \"column\": \"salary\",\n      \"direction\": \"desc\",\n      \"type\": \"number\"\n    },\n    \"summary\": {\n      \"enabled\": true\n    }\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs"]
+        },
+        "description": "Submits a long-running background job with all 6 selectable operations and immediately receives a Job ID with PENDING status."
+      }
+    },
+    {
+      "name": "5. Get Job Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Job details contains ID and status\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property('id');",
+              "    pm.expect(jsonData.data).to.have.property('status');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}"]
+        },
+        "description": "Retrieves comprehensive metadata, pipeline operations, and output artifacts for the job."
+      }
+    },
+    {
+      "name": "6. Get Job Status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Response has job status string\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.status).to.be.a('string');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "status"]
+        },
+        "description": "Lightweight endpoint for polling background job status."
+      }
+    },
+    {
+      "name": "7. Get Job Progress",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Progress is between 0 and 100\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.progress).to.be.at.least(0);",
+              "    pm.expect(jsonData.data.progress).to.be.at.most(100);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/progress",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "progress"]
+        },
+        "description": "Returns current processing stage, records processed, and progress percentage."
+      }
+    },
+    {
+      "name": "8. Get All Jobs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Returns array of jobs and pagination\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.be.an('array');",
+              "    pm.expect(jsonData.pagination).to.have.property('total');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs?limit=10&page=1",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs"],
+          "query": [
+            { "key": "limit", "value": "10" },
+            { "key": "page", "value": "1" }
+          ]
+        },
+        "description": "Lists paginated history of all submitted processing jobs."
+      }
+    },
+    {
+      "name": "9. Retry Failed Job",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Returns 200 if job was failed or 409 Conflict if not failed\", function () {",
+              "    pm.expect([200, 409]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/retry",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "retry"]
+        },
+        "description": "Re-enqueues a failed job to BullMQ for retry execution."
+      }
+    },
+    {
+      "name": "10. Cancel Job",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Returns 200 if cancelled or 409 Conflict if already finished\", function () {",
+              "    pm.expect([200, 409]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "cancel"]
+        },
+        "description": "Safely cancels an active or pending background job."
+      }
+    },
+    {
+      "name": "11. Get Processing Results",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Results list is returned\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property('results');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/results",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "results"]
+        },
+        "description": "Lists all generated output artifact records with download paths."
+      }
+    },
+    {
+      "name": "12. Download Output File",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Returns 200 OK for file download or 404 if still processing\", function () {",
+              "    pm.expect([200, 404]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/download/{{jobId}}/cleaned_data.csv",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "reports", "download", "{{jobId}}", "cleaned_data.csv"]
+        },
+        "description": "Downloads the generated cleaned CSV output file directly via Report Service."
+      }
+    },
+    {
+      "name": "13. Get Processing History",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Operations audit trail returned\", function () {",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property('operations');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs/{{jobId}}/history",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs", "{{jobId}}", "history"]
+        },
+        "description": "Returns execution stages timeline and record metrics for each pipeline operation."
+      }
+    },
+    {
+      "name": "14. Invalid File Upload",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Rejects invalid upload with 400 or 415\", function () {",
+              "    pm.expect([400, 415]).to.include(pm.response.code);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Success flag is false\", function () {",
+              "    pm.expect(jsonData.success).to.eql(false);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": []
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/files/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "files", "upload"]
+        },
+        "description": "Negative test: submitting an empty upload request expecting validation rejection."
+      }
+    },
+    {
+      "name": "15. Invalid Job Request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Rejects invalid job with 400 or 404\", function () {",
+              "    pm.expect([400, 404]).to.include(pm.response.code);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Success flag is false\", function () {",
+              "    pm.expect(jsonData.success).to.eql(false);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fileId\": \"{{invalidFileId}}\",\n  \"operations\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/jobs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "jobs"]
+        },
+        "description": "Negative test: submitting a job with a non-existent file UUID."
+      }
+    }
+  ]
+}
