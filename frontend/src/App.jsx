@@ -2,14 +2,8 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
-import DashboardPage from './pages/DashboardPage';
-import UploadPage from './pages/UploadPage';
-import ConfigPage from './pages/ConfigPage';
-import ActiveJobsPage from './pages/ActiveJobsPage';
-import HistoryPage from './pages/HistoryPage';
-import JobDetailsPage from './pages/JobDetailsPage';
-import DownloadsPage from './pages/DownloadsPage';
-import SettingsPage from './pages/SettingsPage';
+import StudioPage from './pages/StudioPage';
+import JobsPage from './pages/JobsPage';
 
 export function App() {
   return (
@@ -18,17 +12,21 @@ export function App() {
         <Navbar />
         <div className="flex flex-1 overflow-hidden">
           <Sidebar />
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6">
             <div className="max-w-7xl mx-auto">
               <Routes>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/upload" element={<UploadPage />} />
-                <Route path="/config" element={<ConfigPage />} />
-                <Route path="/active" element={<ActiveJobsPage />} />
-                <Route path="/history" element={<HistoryPage />} />
-                <Route path="/jobs/:id" element={<JobDetailsPage />} />
-                <Route path="/downloads" element={<DownloadsPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                {/* 2 Primary Unified Views */}
+                <Route path="/" element={<StudioPage />} />
+                <Route path="/jobs" element={<JobsPage />} />
+                <Route path="/jobs/:id" element={<JobsPage />} />
+
+                {/* Seamless Redirects for older fragmented paths */}
+                <Route path="/upload" element={<Navigate to="/" replace />} />
+                <Route path="/config" element={<Navigate to="/" replace />} />
+                <Route path="/active" element={<Navigate to="/jobs?status=processing" replace />} />
+                <Route path="/history" element={<Navigate to="/jobs" replace />} />
+                <Route path="/downloads" element={<Navigate to="/jobs" replace />} />
+                <Route path="/settings" element={<Navigate to="/jobs" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </div>

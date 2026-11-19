@@ -1,73 +1,85 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  PlusCircle,
-  UploadCloud,
-  Play,
-  Clock,
-  Download,
-  FileBarChart2,
-  Settings,
-  HardDrive
+  Sliders,
+  PlayCircle,
+  HardDrive,
+  Cpu,
+  Server,
+  Layers
 } from 'lucide-react';
-
-const navItems = [
-  { path: '/', label: 'Overview', icon: LayoutDashboard },
-  { path: '/config', label: 'Create Job', icon: PlusCircle },
-  { path: '/upload', label: 'File Uploads', icon: UploadCloud },
-  { path: '/active', label: 'Active Jobs', icon: Play },
-  { path: '/history', label: 'Processing History', icon: Clock },
-  { path: '/downloads', label: 'Results & Reports', icon: Download },
-  { path: '/settings', label: 'Settings', icon: Settings },
-];
+import { SystemDrawer } from './SystemDrawer';
 
 export const Sidebar = () => {
-  return (
-    <aside className="w-56 bg-app-sidebar border-r border-[#D8DEE4] flex flex-col justify-between shrink-0 select-none">
-      <div className="py-3">
-        <div className="px-3 pb-2 text-[11px] font-semibold tracking-wider uppercase text-app-muted">
-          Platform
-        </div>
-        <nav className="space-y-0.5 px-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={({ isActive }) =>
-                  `flex items-center space-x-2.5 px-2.5 py-1.5 text-xs font-medium rounded-xs transition-colors ${
-                    isActive
-                      ? 'bg-[#EAECEF] text-app-text font-semibold border-l-2 border-primary -ml-[2px] pl-[12px]'
-                      : 'text-app-muted hover:text-app-text hover:bg-app-hover'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0 text-app-muted" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-      </div>
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-      {/* Infrastructure Telemetry Footer */}
-      <div className="p-3 border-t border-[#D8DEE4] bg-white text-xs text-app-muted space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="font-semibold text-app-text">Storage Mode</span>
-          <span className="font-mono text-app-text">Stream / Disk</span>
+  return (
+    <>
+      <aside className="w-56 bg-app-sidebar border-r border-[#D8DEE4] flex flex-col justify-between shrink-0 select-none">
+        <div className="py-3">
+          <div className="px-3 pb-2 text-[11px] font-semibold tracking-wider uppercase text-app-muted">
+            Platform
+          </div>
+          <nav className="space-y-0.5 px-2">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-2.5 py-2 text-xs font-medium rounded-xs transition-colors ${
+                  isActive
+                    ? 'bg-[#EAECEF] text-app-text font-semibold border-l-2 border-primary -ml-[2px] pl-[12px]'
+                    : 'text-app-muted hover:text-app-text hover:bg-app-hover'
+                }`
+              }
+            >
+              <Sliders className="w-4 h-4 shrink-0 text-app-muted" />
+              <span>Processing Studio</span>
+            </NavLink>
+
+            <NavLink
+              to="/jobs"
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-2.5 py-2 text-xs font-medium rounded-xs transition-colors ${
+                  isActive
+                    ? 'bg-[#EAECEF] text-app-text font-semibold border-l-2 border-primary -ml-[2px] pl-[12px]'
+                    : 'text-app-muted hover:text-app-text hover:bg-app-hover'
+                }`
+              }
+            >
+              <PlayCircle className="w-4 h-4 shrink-0 text-app-muted" />
+              <span>Jobs & Downloads</span>
+            </NavLink>
+          </nav>
         </div>
-        <div className="flex items-center justify-between text-[11px]">
-          <span>Max File Size</span>
-          <span className="font-mono text-app-text">500 MB</span>
+
+        {/* System Settings & Infrastructure Action */}
+        <div className="p-3 border-t border-[#D8DEE4] bg-white text-xs text-app-muted space-y-2">
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="w-full flex items-center justify-between p-2 bg-[#F5F6F7] hover:bg-[#EAECEF] border border-[#D8DEE4] rounded-xs text-[11px] font-medium text-app-text transition-colors"
+          >
+            <div className="flex items-center space-x-1.5">
+              <Server className="w-3.5 h-3.5 text-app-muted" />
+              <span>Cluster Specs</span>
+            </div>
+            <span className="font-mono text-[10px] text-app-muted">Ports & Queue</span>
+          </button>
+
+          <div className="space-y-1 text-[11px] text-app-muted">
+            <div className="flex justify-between">
+              <span>Engine:</span>
+              <span className="font-mono text-app-text">BullMQ + Node</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Limit:</span>
+              <span className="font-mono text-app-text">500 MB / Stream</span>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center justify-between text-[11px]">
-          <span>Engine</span>
-          <span className="font-mono text-app-text">BullMQ + Node</span>
-        </div>
-      </div>
-    </aside>
+      </aside>
+
+      <SystemDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </>
   );
 };
 
