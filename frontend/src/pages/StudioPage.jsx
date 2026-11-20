@@ -18,12 +18,21 @@ import {
   HelpCircle,
   Check,
   Zap,
-  Info
+  Info,
+  Eye,
+  Download,
+  Edit2,
+  FolderKanban,
+  X,
+  RefreshCw
 } from 'lucide-react';
 import {
   uploadFile,
   getFiles,
   getFileDetails,
+  getFilePreview,
+  updateFile,
+  deleteFile,
   createProcessingJob,
   getJobMetrics
 } from '../api/client';
@@ -44,10 +53,14 @@ export const StudioPage = () => {
     successRate: 0
   });
 
-  // Stored Files
+  // Stored Files & CRUD Management
   const [files, setFiles] = useState([]);
   const [selectedFileId, setSelectedFileId] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [showFilesModal, setShowFilesModal] = useState(false);
+  const [previewModal, setPreviewModal] = useState({ open: false, file: null, loading: false, data: null, error: null });
+  const [renameModal, setRenameModal] = useState({ open: false, file: null, newName: '', saving: false, error: null });
+  const [actionLoadingId, setActionLoadingId] = useState(null);
 
   // Ingestion State
   const [dragActive, setDragActive] = useState(false);
@@ -97,7 +110,8 @@ export const StudioPage = () => {
   });
 
   const [summary, setSummary] = useState({ enabled: true });
-  const [outputFormats, setOutputFormats] = useState(['csv', 'xlsx', 'json', 'pdf', 'zip']);
+  // Default to fast, robust CSV (prevents multi-gigabyte memory exhaustion of XLSX/ZIP unless requested)
+  const [outputFormats, setOutputFormats] = useState(['csv']);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -244,15 +258,15 @@ export const StudioPage = () => {
     }
   };
 
-  // Upload handler
+  // Upload handler (Supports up to 5 GB files)
   const handleFileUpload = async (file) => {
     const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
     if (!['.csv', '.xlsx'].includes(ext)) {
       setUploadError(`Please upload a CSV (.csv) or Excel (.xlsx) file. Received: '${ext}'`);
       return;
     }
-    if (file.size > 500 * 1024 * 1024) {
-      setUploadError('File size exceeds the 500 MB limit.');
+    if (file.size > 5 * 1024 * 1024 * 1024) {
+      setUploadError('File size exceeds the 5 GB limit.');
       return;
     }
 
@@ -277,6 +291,113 @@ export const StudioPage = () => {
     } finally {
       setUploading(false);
     }
+  };
+
+  // CRUD Handler 1: Preview Data (Streams first 50 rows instantly)
+  const handlePreviewFile = async (targetFile) => {
+    if (!targetFile) return;
+    setPreviewModal({
+      open: true,
+      file: targetFile,
+      loading: true,
+      data: null,
+      error: null
+    });
+    try {
+      const res = await getFilePreview(targetFile.id, 50);
+      if (res.success) {
+        setPreviewModal((prev) => ({
+          ...prev,
+          loading: false,
+          data: res.data
+        }));
+      } else {
+        setPreviewModal((prev) => ({
+          ...prev,
+          loading: false,
+          error: res.error || 'Failed to load preview data'
+        }));
+      }
+    } catch (err) {
+      setPreviewModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.response?.data?.error || err.message || 'Error loading preview'
+      }));
+    }
+  };
+
+  // CRUD Handler 2: Start Rename
+  const handleStartRename = (targetFile) => {
+    if (!targetFile) return;
+    setRenameModal({
+      open: true,
+      file: targetFile,
+      newName: targetFile.originalName,
+      saving: false,
+      error: null
+    });
+  };
+
+  // CRUD Handler 3: Save Rename
+  const handleSaveRename = async () => {
+    if (!renameModal.file || !renameModal.newName.trim()) return;
+    setRenameModal((prev) => ({ ...prev, saving: true, error: null }));
+    try {
+      const res = await updateFile(renameModal.file.id, { originalName: renameModal.newName.trim() });
+      if (res.success) {
+        const updated = res.data;
+        setFiles((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+        if (selectedFileId === updated.id) {
+          setSelectedFile(updated);
+        }
+        setRenameModal({ open: false, file: null, newName: '', saving: false, error: null });
+      } else {
+        setRenameModal((prev) => ({ ...prev, saving: false, error: res.error || 'Failed to rename file' }));
+      }
+    } catch (err) {
+      setRenameModal((prev) => ({
+        ...prev,
+        saving: false,
+        error: err.response?.data?.error || err.message || 'Error renaming file'
+      }));
+    }
+  };
+
+  // CRUD Handler 4: Delete File
+  const handleDeleteFile = async (targetFile) => {
+    if (!targetFile) return;
+    const confirmDelete = window.confirm(`Are you sure you want to delete "${targetFile.originalName}"? This cannot be undone.`);
+    if (!confirmDelete) return;
+
+    setActionLoadingId(targetFile.id);
+    try {
+      const res = await deleteFile(targetFile.id);
+      if (res.success) {
+        setFiles((prev) => prev.filter((f) => f.id !== targetFile.id));
+        if (selectedFileId === targetFile.id) {
+          const remaining = files.filter((f) => f.id !== targetFile.id);
+          if (remaining.length > 0) {
+            setSelectedFileId(remaining[0].id);
+          } else {
+            setSelectedFileId('');
+            setSelectedFile(null);
+          }
+        }
+      } else {
+        alert('Failed to delete file: ' + (res.error || 'Unknown error'));
+      }
+    } catch (err) {
+      alert('Delete error: ' + (err.response?.data?.error || err.message));
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // CRUD Handler 5: Download Original File
+  const handleDownloadFile = (targetFile) => {
+    if (!targetFile) return;
+    window.open(`/api/v1/files/${targetFile.id}/download`, '_blank');
   };
 
   const handleDrag = (e) => {
@@ -498,25 +619,37 @@ export const StudioPage = () => {
               </h3>
             </div>
 
-            {/* Instant Demo File Button */}
-            <button
-              type="button"
-              onClick={handleLoadDemoDataset}
-              disabled={demoLoading}
-              className="flex items-center space-x-1.5 px-3 py-1 bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-primary text-xs font-semibold rounded-xs transition-colors self-start sm:self-auto cursor-pointer"
-            >
-              {demoLoading ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Loading Demo...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Try With Sample Dataset (1-Click)</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center space-x-2 self-start sm:self-auto">
+              {/* File CRUD Manager Button */}
+              <button
+                type="button"
+                onClick={() => setShowFilesModal(true)}
+                className="flex items-center space-x-1.5 px-3 py-1 bg-white hover:bg-[#F5F6F7] border border-[#D8DEE4] text-app-text text-xs font-semibold rounded-xs transition-colors cursor-pointer"
+              >
+                <FolderKanban className="w-3.5 h-3.5 text-primary" />
+                <span>File Manager ({files.length})</span>
+              </button>
+
+              {/* Instant Demo File Button */}
+              <button
+                type="button"
+                onClick={handleLoadDemoDataset}
+                disabled={demoLoading}
+                className="flex items-center space-x-1.5 px-3 py-1 bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-primary text-xs font-semibold rounded-xs transition-colors cursor-pointer"
+              >
+                {demoLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Loading Demo...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>1-Click Sample</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -542,14 +675,21 @@ export const StudioPage = () => {
               <p className="text-xs font-semibold text-app-text">
                 <span className="text-primary hover:underline">Upload CSV or Excel</span>
               </p>
-              <p className="text-[11px] text-app-muted mt-0.5">Drag and drop file here (Max 500 MB)</p>
+              <p className="text-[11px] text-app-muted mt-0.5">Drag & drop here (Supports 2 GB+ files)</p>
             </div>
 
             {/* Pick from Existing Stored Files */}
             <div className="md:col-span-2 space-y-2 text-xs">
-              <label className="block text-xs font-medium text-app-text">
-                Or pick an uploaded file ({files.length} available):
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-medium text-app-text">
+                  Or pick an uploaded file ({files.length} available):
+                </label>
+                {selectedFile && (
+                  <span className="text-[11px] text-app-muted font-mono">
+                    ID: {selectedFile.id.substring(0, 8)}...
+                  </span>
+                )}
+              </div>
               <select
                 value={selectedFileId}
                 onChange={(e) => setSelectedFileId(e.target.value)}
@@ -557,10 +697,54 @@ export const StudioPage = () => {
               >
                 {files.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.originalName} ({f.fileExtension.toUpperCase()} - {(f.fileSize / 1024).toFixed(1)} KB)
+                    {f.originalName} ({f.fileExtension.toUpperCase()} - {(f.fileSize / (1024 * 1024) > 1 ? `${(f.fileSize / (1024 * 1024)).toFixed(2)} MB` : `${(f.fileSize / 1024).toFixed(1)} KB`)})
                   </option>
                 ))}
               </select>
+
+              {/* CRUD Action Toolbar for Selected File */}
+              {selectedFile && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
+                  <span className="text-[11px] text-app-muted font-medium mr-1">File Actions:</span>
+                  <button
+                    type="button"
+                    onClick={() => handlePreviewFile(selectedFile)}
+                    className="flex items-center space-x-1 px-2 py-1 bg-[#F5F6F7] hover:bg-[#E5E7EB] border border-[#D8DEE4] rounded-xs text-[11px] font-medium text-app-text cursor-pointer transition-colors"
+                    title="View first 50 rows in data table"
+                  >
+                    <Eye className="w-3 h-3 text-primary" />
+                    <span>Preview Data (50 Rows)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStartRename(selectedFile)}
+                    className="flex items-center space-x-1 px-2 py-1 bg-[#F5F6F7] hover:bg-[#E5E7EB] border border-[#D8DEE4] rounded-xs text-[11px] font-medium text-app-text cursor-pointer transition-colors"
+                    title="Rename file name"
+                  >
+                    <Edit2 className="w-3 h-3 text-app-muted" />
+                    <span>Rename</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadFile(selectedFile)}
+                    className="flex items-center space-x-1 px-2 py-1 bg-[#F5F6F7] hover:bg-[#E5E7EB] border border-[#D8DEE4] rounded-xs text-[11px] font-medium text-app-text cursor-pointer transition-colors"
+                    title="Download original file"
+                  >
+                    <Download className="w-3 h-3 text-app-muted" />
+                    <span>Download</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFile(selectedFile)}
+                    disabled={actionLoadingId === selectedFile.id}
+                    className="flex items-center space-x-1 px-2 py-1 bg-[#FDF2F2] hover:bg-[#FEE2E2] border border-[#FAC7C7] rounded-xs text-[11px] font-medium text-[#CF3A3A] cursor-pointer transition-colors disabled:opacity-50"
+                    title="Delete file permanently"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              )}
 
               {uploading && (
                 <div className="p-2 bg-[#FAFAFA] border border-[#D8DEE4] rounded-xs space-y-1">
@@ -1111,6 +1295,329 @@ export const StudioPage = () => {
           </button>
         </div>
       </form>
+
+      {/* ========================================================================= */}
+      {/* MODAL 1: FILE MANAGER (FULL CRUD MODAL)                                   */}
+      {/* ========================================================================= */}
+      {showFilesModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#D8DEE4] rounded-xs shadow-xl w-full max-w-4xl max-h-[85vh] flex flex-col">
+            {/* Header */}
+            <div className="px-5 py-3 border-b border-[#D8DEE4] flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <FolderKanban className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold text-app-text">File Storage & CRUD Operations</h3>
+                <span className="text-xs bg-[#F5F6F7] border border-[#D8DEE4] px-1.5 py-0.5 rounded-xs text-app-muted font-mono">
+                  {files.length} files
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFilesModal(false)}
+                className="p-1 hover:bg-[#F5F6F7] rounded-xs text-app-muted cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-1 text-xs">
+              {/* Quick In-Modal Upload */}
+              <div className="flex items-center justify-between p-3 bg-[#F8FAFC] border border-[#D8DEE4] rounded-xs">
+                <div>
+                  <span className="font-semibold text-app-text block">Upload a New Dataset</span>
+                  <span className="text-app-muted text-[11px]">CSV or Excel (.xlsx) up to 5 GB with high-speed streaming</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xs cursor-pointer shadow-xs"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Browse & Upload</span>
+                </button>
+              </div>
+
+              {/* Files Table */}
+              {files.length === 0 ? (
+                <div className="text-center py-10 text-app-muted">
+                  <Database className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <p>No files uploaded yet. Upload a CSV or Excel file to get started.</p>
+                </div>
+              ) : (
+                <div className="border border-[#D8DEE4] rounded-xs overflow-hidden">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#F5F6F7] border-b border-[#D8DEE4] text-[11px] font-semibold text-app-muted uppercase tracking-wider">
+                        <th className="py-2 px-3">File Name</th>
+                        <th className="py-2 px-3">Size</th>
+                        <th className="py-2 px-3">Format</th>
+                        <th className="py-2 px-3">Columns</th>
+                        <th className="py-2 px-3">Uploaded</th>
+                        <th className="py-2 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D8DEE4]">
+                      {files.map((f) => (
+                        <tr
+                          key={f.id}
+                          className={`hover:bg-[#F8FAFC] transition-colors ${
+                            selectedFileId === f.id ? 'bg-[#EFF6FF]' : ''
+                          }`}
+                        >
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-app-text flex items-center space-x-1.5">
+                              <span>{f.originalName}</span>
+                              {selectedFileId === f.id && (
+                                <span className="text-[10px] bg-primary text-white px-1.5 py-0.2 rounded-xs font-mono">
+                                  ACTIVE
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-app-muted font-mono">{f.id}</span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-app-text">
+                            {f.fileSize > 1024 * 1024
+                              ? `${(f.fileSize / (1024 * 1024)).toFixed(2)} MB`
+                              : `${(f.fileSize / 1024).toFixed(1)} KB`}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-1.5 py-0.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs font-mono text-[10px] uppercase font-bold text-app-text">
+                              {f.fileExtension.replace('.', '')}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-app-muted">
+                            {f.columnHeaders ? f.columnHeaders.length : 0} cols
+                          </td>
+                          <td className="py-2.5 px-3 text-app-muted text-[11px]">
+                            {new Date(f.createdAt || Date.now()).toLocaleDateString()}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="flex items-center justify-end space-x-1">
+                              {/* Select as active */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedFileId(f.id);
+                                  setSelectedFile(f);
+                                  setShowFilesModal(false);
+                                }}
+                                className="px-2 py-1 bg-white hover:bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-[11px] font-medium text-primary cursor-pointer"
+                                title="Select file for Studio pipeline"
+                              >
+                                Select
+                              </button>
+                              {/* Preview */}
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewFile(f)}
+                                className="p-1 hover:bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-app-muted hover:text-primary cursor-pointer"
+                                title="Preview 50 rows"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              {/* Rename */}
+                              <button
+                                type="button"
+                                onClick={() => handleStartRename(f)}
+                                className="p-1 hover:bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-app-muted hover:text-app-text cursor-pointer"
+                                title="Rename file"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              {/* Download */}
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadFile(f)}
+                                className="p-1 hover:bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-app-muted hover:text-app-text cursor-pointer"
+                                title="Download original file"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
+                              {/* Delete */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteFile(f)}
+                                disabled={actionLoadingId === f.id}
+                                className="p-1 hover:bg-[#FEE2E2] border border-[#FAC7C7] text-[#CF3A3A] rounded-xs cursor-pointer disabled:opacity-50"
+                                title="Delete file"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-[#D8DEE4] bg-[#FAFAFA] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowFilesModal(false)}
+                className="px-4 py-1.5 bg-white border border-[#D8DEE4] text-xs font-semibold rounded-xs hover:bg-[#F5F6F7] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 2: DATA TABLE PREVIEW (50 ROWS)                                     */}
+      {/* ========================================================================= */}
+      {previewModal.open && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#D8DEE4] rounded-xs shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col">
+            {/* Header */}
+            <div className="px-5 py-3 border-b border-[#D8DEE4] flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Eye className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold text-app-text">
+                  Data Preview: {previewModal.file?.originalName}
+                </h3>
+                {previewModal.data && (
+                  <span className="text-xs bg-[#EFF6FF] text-primary border border-[#BFDBFE] px-1.5 py-0.5 rounded-xs font-mono">
+                    Showing first {previewModal.data.totalPreviewRows} rows
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewModal({ open: false, file: null, loading: false, data: null, error: null })}
+                className="p-1 hover:bg-[#F5F6F7] rounded-xs text-app-muted cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-4 overflow-y-auto flex-1">
+              {previewModal.loading ? (
+                <div className="py-20 text-center space-y-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary mx-auto" />
+                  <p className="text-xs text-app-muted">Streaming initial sample rows from disk...</p>
+                </div>
+              ) : previewModal.error ? (
+                <div className="p-4 bg-[#FDF2F2] border border-[#FAC7C7] text-xs text-[#CF3A3A] rounded-xs">
+                  {previewModal.error}
+                </div>
+              ) : previewModal.data ? (
+                <div className="border border-[#D8DEE4] rounded-xs overflow-x-auto max-h-[60vh]">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="sticky top-0 bg-[#F5F6F7] z-10">
+                      <tr className="border-b border-[#D8DEE4]">
+                        <th className="py-2 px-3 font-semibold text-app-muted text-[11px] border-r border-[#D8DEE4] w-12 text-center bg-[#F5F6F7]">
+                          #
+                        </th>
+                        {previewModal.data.headers.map((h, i) => (
+                          <th
+                            key={i}
+                            className="py-2 px-3 font-semibold text-app-text text-[11px] border-r border-[#D8DEE4] whitespace-nowrap bg-[#F5F6F7]"
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D8DEE4] font-mono text-[11px]">
+                      {previewModal.data.rows.map((row, rIdx) => (
+                        <tr key={rIdx} className="hover:bg-[#F8FAFC]">
+                          <td className="py-1.5 px-3 text-app-muted text-center border-r border-[#D8DEE4] bg-[#FAFAFA]">
+                            {rIdx + 1}
+                          </td>
+                          {previewModal.data.headers.map((h, cIdx) => (
+                            <td key={cIdx} className="py-1.5 px-3 border-r border-[#D8DEE4] whitespace-nowrap text-app-text">
+                              {row[h] !== undefined && row[h] !== null ? String(row[h]) : ''}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-[#D8DEE4] bg-[#FAFAFA] flex justify-between items-center text-xs">
+              <span className="text-app-muted text-[11px]">
+                Preview streaming reads directly from disk without loading entire dataset into RAM.
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewModal({ open: false, file: null, loading: false, data: null, error: null })}
+                className="px-4 py-1.5 bg-white border border-[#D8DEE4] text-xs font-semibold rounded-xs hover:bg-[#F5F6F7] cursor-pointer"
+              >
+                Close Preview
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 3: RENAME FILE                                                      */}
+      {/* ========================================================================= */}
+      {renameModal.open && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#D8DEE4] rounded-xs shadow-xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#D8DEE4] pb-2">
+              <div className="flex items-center space-x-2">
+                <Edit2 className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold text-app-text">Rename File</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRenameModal({ open: false, file: null, newName: '', saving: false, error: null })}
+                className="p-1 hover:bg-[#F5F6F7] rounded-xs text-app-muted cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <label className="block font-medium text-app-text">Original File Name:</label>
+              <input
+                type="text"
+                value={renameModal.newName}
+                onChange={(e) => setRenameModal({ ...renameModal, newName: e.target.value })}
+                className="w-full bg-white border border-[#D8DEE4] rounded-xs px-3 py-1.5 text-xs text-app-text focus:outline-none focus:border-primary"
+                placeholder="Enter new file name..."
+                autoFocus
+              />
+              {renameModal.error && (
+                <div className="p-2 bg-[#FDF2F2] border border-[#FAC7C7] text-xs text-[#CF3A3A] rounded-xs">
+                  {renameModal.error}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end space-x-2 pt-2 border-t border-[#D8DEE4]">
+              <button
+                type="button"
+                onClick={() => setRenameModal({ open: false, file: null, newName: '', saving: false, error: null })}
+                className="px-3 py-1.5 bg-white border border-[#D8DEE4] rounded-xs text-xs font-semibold text-app-text hover:bg-[#F5F6F7] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRename}
+                disabled={renameModal.saving || !renameModal.newName.trim()}
+                className="px-4 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xs text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {renameModal.saving ? 'Saving...' : 'Save Name'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

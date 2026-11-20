@@ -21,6 +21,21 @@ export class DataCleaner {
       removeCharacters: config.removeCharacters || {},
       ...config
     };
+
+    // Pre-compile regexes once to avoid compiling per row
+    this.compiledRemoveRegexes = {};
+    for (const [col, rule] of Object.entries(this.config.removeCharacters)) {
+      if (rule && rule.pattern) {
+        try {
+          this.compiledRemoveRegexes[col] = {
+            regex: new RegExp(rule.pattern, rule.flags || 'g'),
+            replacement: rule.replacement || ''
+          };
+        } catch {
+          // Ignore invalid regex
+        }
+      }
+    }
   }
 
   /**
@@ -52,17 +67,10 @@ export class DataCleaner {
 
       // If value is not empty, perform text transformations
       if (val !== null && val !== undefined && typeof val === 'string' && val.length > 0) {
-        // 3. Remove unwanted characters
-        if (this.config.removeCharacters[col]) {
-          const rule = this.config.removeCharacters[col];
-          if (rule.pattern) {
-            try {
-              const regex = new RegExp(rule.pattern, rule.flags || 'g');
-              val = val.replace(regex, rule.replacement || '');
-            } catch {
-              // Ignore invalid regex pattern, keep value
-            }
-          }
+        // 3. Remove unwanted characters using pre-compiled regex
+        if (this.compiledRemoveRegexes[col]) {
+          const comp = this.compiledRemoveRegexes[col];
+          val = val.replace(comp.regex, comp.replacement);
         }
 
         // 4. Text normalization (lowercase, uppercase, capitalize)

@@ -67,8 +67,8 @@ export const config = {
   },
 
   processing: {
-    maxFileSizeBytes: parseInt(process.env.MAX_FILE_SIZE_BYTES || '524288000', 10), // 500 MB
-    defaultChunkSize: parseInt(process.env.DEFAULT_CHUNK_SIZE || '5000', 10),
+    maxFileSizeBytes: parseInt(process.env.MAX_FILE_SIZE_BYTES || '5368709120', 10), // 5 GB
+    defaultChunkSize: parseInt(process.env.DEFAULT_CHUNK_SIZE || '50000', 10),
     workerConcurrency: parseInt(process.env.WORKER_CONCURRENCY || '2', 10),
     queueName: process.env.QUEUE_NAME || 'background-job-queue',
     allowedExtensions: ['.csv', '.xlsx', '.pdf', '.png', '.jpg', '.jpeg', '.mp4'],

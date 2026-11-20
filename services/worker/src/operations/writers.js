@@ -13,7 +13,7 @@ export class CsvStreamWriter {
   constructor(filePath, headers = null) {
     this.filePath = filePath;
     this.headers = headers;
-    this.outStream = fs.createWriteStream(filePath);
+    this.outStream = fs.createWriteStream(filePath, { highWaterMark: 1024 * 1024 });
     this.stringifier = stringify({
       header: true,
       columns: headers || undefined
@@ -45,7 +45,7 @@ export class CsvStreamWriter {
 export class JsonStreamWriter {
   constructor(filePath) {
     this.filePath = filePath;
-    this.outStream = fs.createWriteStream(filePath);
+    this.outStream = fs.createWriteStream(filePath, { highWaterMark: 1024 * 1024 });
     this.rowsWritten = 0;
     this.outStream.write('[\n');
   }
@@ -76,7 +76,7 @@ export class JsonStreamWriter {
 export class JsonlStreamWriter {
   constructor(filePath) {
     this.filePath = filePath;
-    this.outStream = fs.createWriteStream(filePath);
+    this.outStream = fs.createWriteStream(filePath, { highWaterMark: 1024 * 1024 });
     this.rowsWritten = 0;
   }
 
@@ -106,10 +106,11 @@ export class ExcelStreamWriter {
     this.headers = headers;
     this.rowsWritten = 0;
 
+    // Fast streaming without storing millions of shared strings in RAM
     this.workbookWriter = new ExcelJS.stream.xlsx.WorkbookWriter({
       filename: filePath,
-      useStyles: true,
-      useSharedStrings: true
+      useStyles: false,
+      useSharedStrings: false
     });
 
     this.worksheet = this.workbookWriter.addWorksheet('Data');
@@ -124,6 +125,14 @@ export class ExcelStreamWriter {
   }
 
   async writeRow(row) {
+    // Excel worksheet hard limit safeguard (1,048,576 rows)
+    if (this.rowsWritten >= 1048500) {
+      if (this.rowsWritten === 1048500) {
+        log.warn(`Excel row limit reached (1,048,500 rows). Remaining rows omitted from XLSX output to prevent corruption.`);
+      }
+      return;
+    }
+
     // If headers weren't defined initially, initialize from first row
     if ((!this.headers || this.headers.length === 0) && row) {
       this.headers = Object.keys(row);
@@ -137,11 +146,6 @@ export class ExcelStreamWriter {
     this.rowsWritten++;
     const excelRow = this.worksheet.addRow(row);
     excelRow.commit();
-
-    // Excel worksheet row limit safeguard (1,048,576 rows)
-    if (this.rowsWritten >= 1048500) {
-      log.warn(`Excel row limit approached (${this.rowsWritten} rows). Further rows will be capped for XLSX.`);
-    }
   }
 
   async end() {

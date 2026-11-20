@@ -18,7 +18,7 @@ import {
   generateStoredFileName,
   resolveSafePath
 } from '../../../shared/storage/paths.js';
-import { inspectFileHeaders } from '../../worker/src/operations/readers.js';
+import { inspectFileHeaders, inspectFilePreview } from '../../worker/src/operations/readers.js';
 import {
   ValidationError,
   NotFoundError,
@@ -168,6 +168,129 @@ app.get(['/api/v1/files/:id', '/api/files/:id'], async (req, res, next) => {
       throw new NotFoundError(`File with ID ${req.params.id} not found`);
     }
     res.json({ success: true, data: file });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Fast streaming data preview (first 50 rows) for UI table inspection
+ */
+app.get(['/api/v1/files/:id/preview', '/api/files/:id/preview'], async (req, res, next) => {
+  try {
+    const file = await File.findByPk(req.params.id);
+    if (!file) {
+      throw new NotFoundError(`File with ID ${req.params.id} not found`);
+    }
+
+    const safePath = resolveSafePath(config.storage.uploadDir, file.storedName);
+    if (!fs.existsSync(safePath)) {
+      throw new NotFoundError('File not found on storage disk');
+    }
+
+    const maxRows = Math.min(200, Math.max(1, parseInt(req.query.limit || '50', 10)));
+    const previewData = await inspectFilePreview(safePath, maxRows);
+
+    res.json({
+      success: true,
+      data: {
+        fileId: file.id,
+        fileName: file.originalName,
+        fileSize: file.fileSize,
+        headers: previewData.headers,
+        rows: previewData.rows,
+        totalPreviewRows: previewData.totalPreviewRows
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Update file metadata (Rename originalName / tags)
+ */
+app.patch(['/api/v1/files/:id', '/api/files/:id'], async (req, res, next) => {
+  try {
+    const file = await File.findByPk(req.params.id);
+    if (!file) {
+      throw new NotFoundError(`File with ID ${req.params.id} not found`);
+    }
+
+    const { originalName } = req.body;
+    if (originalName && typeof originalName === 'string') {
+      const sanitized = sanitizeFileName(originalName.trim());
+      if (sanitized) {
+        file.originalName = sanitized;
+      }
+    }
+
+    await file.save();
+
+    res.json({
+      success: true,
+      message: 'File metadata updated successfully',
+      data: file
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Replace file content with new upload
+ */
+app.post(['/api/v1/files/:id/replace', '/api/files/:id/replace'], upload.single('file'), async (req, res, next) => {
+  try {
+    const file = await File.findByPk(req.params.id);
+    if (!file) {
+      throw new NotFoundError(`File with ID ${req.params.id} not found`);
+    }
+
+    if (!req.file) {
+      throw new ValidationError('No replacement file uploaded.');
+    }
+
+    // Remove old file from disk
+    try {
+      const oldSafePath = resolveSafePath(config.storage.uploadDir, file.storedName);
+      if (fs.existsSync(oldSafePath)) {
+        fs.unlinkSync(oldSafePath);
+      }
+    } catch (err) {
+      log.warn(`Could not remove old file during replacement: ${err.message}`);
+    }
+
+    const { originalname, filename, path: tempFilePath, size, mimetype } = req.file;
+    const sanitizedOriginalName = sanitizeFileName(originalname);
+    const ext = path.extname(sanitizedOriginalName).toLowerCase();
+
+    let headers = [];
+    if (['.csv', '.xlsx'].includes(ext)) {
+      try {
+        const inspectResult = await inspectFileHeaders(tempFilePath);
+        headers = inspectResult.headers;
+      } catch (err) {
+        log.warn(`Could not inspect headers for replaced file ${filename}: ${err.message}`);
+      }
+    }
+
+    await file.update({
+      originalName: sanitizedOriginalName,
+      storedName: filename,
+      filePath: tempFilePath,
+      fileSize: size,
+      mimeType: mimetype || 'application/octet-stream',
+      fileExtension: ext,
+      columnHeaders: headers,
+      status: 'uploaded'
+    });
+
+    res.json({
+      success: true,
+      message: 'File replaced successfully',
+      data: file
+    });
   } catch (error) {
     next(error);
   }

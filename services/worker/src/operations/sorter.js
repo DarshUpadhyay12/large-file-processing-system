@@ -8,13 +8,63 @@ import { createLogger } from '../../../../shared/utils/logger.js';
 
 const log = createLogger('ExternalSorter');
 
+/**
+ * Binary Min-Heap Priority Queue for O(log K) multi-way merge
+ */
+class MinHeap {
+  constructor(comparator) {
+    this.heap = [];
+    this.compare = comparator;
+  }
+  push(node) {
+    this.heap.push(node);
+    this._up(this.heap.length - 1);
+  }
+  pop() {
+    if (this.heap.length === 0) return null;
+    const top = this.heap[0];
+    const bottom = this.heap.pop();
+    if (this.heap.length > 0) {
+      this.heap[0] = bottom;
+      this._down(0);
+    }
+    return top;
+  }
+  size() {
+    return this.heap.length;
+  }
+  _up(i) {
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.compare(this.heap[i], this.heap[p]) < 0) {
+        [this.heap[i], this.heap[p]] = [this.heap[p], this.heap[i]];
+        i = p;
+      } else break;
+    }
+  }
+  _down(i) {
+    const len = this.heap.length;
+    while ((i << 1) + 1 < len) {
+      let left = (i << 1) + 1;
+      let right = left + 1;
+      let smallest = i;
+      if (this.compare(this.heap[left], this.heap[smallest]) < 0) smallest = left;
+      if (right < len && this.compare(this.heap[right], this.heap[smallest]) < 0) smallest = right;
+      if (smallest !== i) {
+        [this.heap[i], this.heap[smallest]] = [this.heap[smallest], this.heap[i]];
+        i = smallest;
+      } else break;
+    }
+  }
+}
+
 export class ExternalSorter {
   /**
    * @param {Object} config
    * @param {string} config.column - Column to sort on
    * @param {'asc'|'desc'} [config.direction='asc']
    * @param {'auto'|'number'|'text'|'date'} [config.type='auto']
-   * @param {number} [config.chunkSize=10000] - Rows per sorted chunk on disk
+   * @param {number} [config.chunkSize=50000] - Rows per sorted chunk on disk
    * @param {string} [config.tempDir]
    * @param {string} [config.jobId]
    */
@@ -22,7 +72,7 @@ export class ExternalSorter {
     this.column = options.column;
     this.direction = (options.direction || 'asc').toLowerCase() === 'desc' ? 'desc' : 'asc';
     this.type = options.type || 'auto';
-    this.chunkSize = options.chunkSize || 10000;
+    this.chunkSize = options.chunkSize || 50000;
     this.tempDir = options.tempDir || config.storage.tempDir;
     this.jobId = options.jobId || `sort_${Date.now()}`;
 
@@ -208,41 +258,29 @@ export class ExternalSorter {
         return obj;
       };
 
-      // Prime readers with first record
-      for (const reader of chunkReaders) {
+      // Binary Min-Heap Priority Queue for O(log K) optimal extraction
+      const minHeap = new MinHeap((nodeA, nodeB) => {
+        return this.compare(nodeA.row, nodeB.row);
+      });
+
+      // Prime heap with first record from each chunk
+      for (let i = 0; i < chunkReaders.length; i++) {
+        const reader = chunkReaders[i];
         const next = await reader.iterator.next();
         if (!next.done && next.value) {
           reader.currentLine = next.value;
           reader.currentRow = parseLine(next.value);
+          minHeap.push({ readerIndex: i, row: reader.currentRow });
         } else {
           reader.done = true;
         }
       }
 
-      // Merge loop: repeatedly pick the optimal row among active readers
-      while (true) {
-        let bestIndex = -1;
-
-        for (let i = 0; i < chunkReaders.length; i++) {
-          const reader = chunkReaders[i];
-          if (reader.done || !reader.currentRow) continue;
-
-          if (bestIndex === -1) {
-            bestIndex = i;
-          } else {
-            const cmp = this.compare(reader.currentRow, chunkReaders[bestIndex].currentRow);
-            if (cmp < 0) {
-              bestIndex = i;
-            }
-          }
-        }
-
-        if (bestIndex === -1) {
-          break; // All readers done
-        }
-
-        const chosenReader = chunkReaders[bestIndex];
-        const rowToWrite = chosenReader.currentRow;
+      // Merge loop: O(log K) extraction using MinHeap
+      while (minHeap.size() > 0) {
+        const topNode = minHeap.pop();
+        const rowToWrite = topNode.row;
+        const reader = chunkReaders[topNode.readerIndex];
 
         // Write with backpressure handling
         if (!stringifier.write(rowToWrite)) {
@@ -250,14 +288,15 @@ export class ExternalSorter {
         }
         rowsCount++;
 
-        // Advance chosen reader
-        const next = await chosenReader.iterator.next();
+        // Advance reader for popped chunk and reinsert next row into MinHeap
+        const next = await reader.iterator.next();
         if (!next.done && next.value) {
-          chosenReader.currentLine = next.value;
-          chosenReader.currentRow = parseLine(next.value);
+          reader.currentLine = next.value;
+          reader.currentRow = parseLine(next.value);
+          minHeap.push({ readerIndex: topNode.readerIndex, row: reader.currentRow });
         } else {
-          chosenReader.done = true;
-          chosenReader.currentRow = null;
+          reader.done = true;
+          reader.currentRow = null;
         }
       }
 

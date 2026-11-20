@@ -119,6 +119,9 @@ export class PipelineCoordinator {
       finalWriters.push({ format: ext, path: finalPath, writer });
     }
 
+    // Total file size for accurate byte-progress calculation
+    const totalFileSize = this.fileInfo.fileSize || (fs.existsSync(this.inputFilePath) ? fs.statSync(this.inputFilePath).size : 0);
+
     // 3. Streaming Processing Loop
     let rowCount = 0;
     let processedCount = 0;
@@ -236,9 +239,18 @@ export class PipelineCoordinator {
         }
       }
 
-      // Periodic progress update every 1000 rows
-      if (processedCount % 1000 === 0) {
-        const percent = Math.min(85, Math.round((processedCount / (this.fileInfo.rowCount || processedCount + 1000)) * 80) + 5);
+      // Periodic progress update every 2000 rows with real byte-level progress
+      if (processedCount % 2000 === 0) {
+        let percent = 5;
+        if (totalFileSize > 0 && item.bytesRead > 0) {
+          const ratio = Math.min(1.0, item.bytesRead / totalFileSize);
+          percent = Math.min(85, Math.max(5, Math.round(5 + ratio * 80)));
+        } else if (this.fileInfo.rowCount > 0) {
+          const ratio = Math.min(1.0, processedCount / this.fileInfo.rowCount);
+          percent = Math.min(85, Math.max(5, Math.round(5 + ratio * 80)));
+        } else {
+          percent = Math.min(80, 5 + Math.floor(Math.log10(processedCount + 1) * 15));
+        }
         await this.updateProgress('processing_records', percent, processedCount);
       }
     }
@@ -360,24 +372,26 @@ export class PipelineCoordinator {
       recordCount: 1
     });
 
-    // 8. Generate ZIP Package Containing All Output Artifacts
-    await this.updateProgress('creating_zip_archive', 97, processedCount);
-    const zipPackagePath = path.join(this.outputDir, `${this.jobId}_results_package.zip`);
-    const filesToZip = this.artifacts.map((a) => ({
-      filePath: a.filePath,
-      name: a.fileName
-    }));
+    // 8. Generate ZIP Package if requested
+    if (exportFormats.includes('zip') || this.config.generateZip === true) {
+      await this.updateProgress('creating_zip_archive', 97, processedCount);
+      const zipPackagePath = path.join(this.outputDir, `${this.jobId}_results_package.zip`);
+      const filesToZip = this.artifacts.map((a) => ({
+        filePath: a.filePath,
+        name: a.fileName
+      }));
 
-    await createZipPackage(zipPackagePath, filesToZip);
-    const zipStat = fs.statSync(zipPackagePath);
-    this.artifacts.push({
-      fileType: 'bundle_zip',
-      fileName: 'results_package.zip',
-      filePath: zipPackagePath,
-      fileSize: zipStat.size,
-      mimeType: 'application/zip',
-      recordCount: this.artifacts.length
-    });
+      await createZipPackage(zipPackagePath, filesToZip);
+      const zipStat = fs.statSync(zipPackagePath);
+      this.artifacts.push({
+        fileType: 'bundle_zip',
+        fileName: 'results_package.zip',
+        filePath: zipPackagePath,
+        fileSize: zipStat.size,
+        mimeType: 'application/zip',
+        recordCount: this.artifacts.length
+      });
+    }
 
     await this.updateProgress('completed', 100, processedCount);
 

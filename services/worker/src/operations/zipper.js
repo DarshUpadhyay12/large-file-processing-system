@@ -13,8 +13,9 @@ const log = createLogger('Zipper');
 export async function createZipPackage(destinationZipPath, filesToInclude) {
   return new Promise((resolve, reject) => {
     const output = fs.createWriteStream(destinationZipPath);
+    // Use level 1 (fastest compression) to prevent blocking CPU on large multi-hundred-megabyte archives
     const archive = archiver('zip', {
-      zlib: { level: 6 } // Good balance between compression and speed
+      zlib: { level: 1 }
     });
 
     output.on('close', () => {

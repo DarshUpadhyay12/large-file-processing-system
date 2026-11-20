@@ -26,6 +26,26 @@ export const getFileDetails = async (id) => {
   return response.data;
 };
 
+export const getFilePreview = async (id, limit = 50) => {
+  const response = await api.get(`/api/v1/files/${id}/preview`, { params: { limit } });
+  return response.data;
+};
+
+export const updateFile = async (id, payload) => {
+  const response = await api.patch(`/api/v1/files/${id}`, payload);
+  return response.data;
+};
+
+export const replaceFile = async (id, file, onUploadProgress) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await api.post(`/api/v1/files/${id}/replace`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress
+  });
+  return response.data;
+};
+
 export const deleteFile = async (id) => {
   const response = await api.delete(`/api/v1/files/${id}`);
   return response.data;
