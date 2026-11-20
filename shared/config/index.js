@@ -71,9 +71,12 @@ export const config = {
     defaultChunkSize: parseInt(process.env.DEFAULT_CHUNK_SIZE || '50000', 10),
     workerConcurrency: parseInt(process.env.WORKER_CONCURRENCY || '2', 10),
     queueName: process.env.QUEUE_NAME || 'background-job-queue',
-    allowedExtensions: ['.csv', '.xlsx', '.pdf', '.png', '.jpg', '.jpeg', '.mp4'],
+    allowedExtensions: ['.csv', '.xlsx', '.json', '.jsonl', '.pdf', '.png', '.jpg', '.jpeg', '.mp4'],
     allowedMimeTypes: [
       'text/csv',
+      'application/json',
+      'application/x-jsonlines',
+      'text/json',
       'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/pdf',

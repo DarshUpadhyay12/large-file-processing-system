@@ -95,14 +95,86 @@ export async function* createExcelRowStream(filePath) {
 }
 
 /**
- * Universal streaming row reader supporting both .csv and .xlsx
+ * High-speed streaming JSON reader supporting both JSON Arrays and JSON Lines (.json, .jsonl)
+ * Uses depth-tracking parser to stream rows one-by-one with zero full-file RAM buffering.
  * @param {string} filePath
- * @returns {AsyncGenerator<{ row: Object, rowNumber: number }>}
+ * @returns {AsyncGenerator<{ row: Object, rowNumber: number, bytesRead: number }>}
+ */
+export async function* createJsonRowStream(filePath) {
+  const fileStream = fs.createReadStream(filePath, { highWaterMark: 1024 * 1024 });
+  let depth = 0;
+  let inString = false;
+  let isEscaped = false;
+  let buffer = '';
+  let rowNumber = 1;
+
+  try {
+    for await (const chunk of fileStream) {
+      const str = typeof chunk === 'string' ? chunk : chunk.toString('utf-8');
+      for (let i = 0; i < str.length; i++) {
+        const char = str[i];
+
+        if (depth > 0) {
+          buffer += char;
+        }
+
+        if (inString) {
+          if (isEscaped) {
+            isEscaped = false;
+          } else if (char === '\\') {
+            isEscaped = true;
+          } else if (char === '"') {
+            inString = false;
+          }
+          continue;
+        }
+
+        if (char === '"') {
+          inString = true;
+          continue;
+        }
+
+        if (char === '{') {
+          if (depth === 0) {
+            buffer = '{';
+          }
+          depth++;
+        } else if (char === '}') {
+          depth--;
+          if (depth === 0 && buffer.length > 0) {
+            try {
+              const obj = JSON.parse(buffer);
+              if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+                yield {
+                  row: obj,
+                  rowNumber: rowNumber++,
+                  bytesRead: fileStream.bytesRead || 0
+                };
+              }
+            } catch {
+              // Ignore malformed individual object chunk
+            }
+            buffer = '';
+          }
+        }
+      }
+    }
+  } finally {
+    fileStream.destroy();
+  }
+}
+
+/**
+ * Universal streaming row reader supporting CSV, Excel (.xlsx), and JSON (.json, .jsonl)
+ * @param {string} filePath
+ * @returns {AsyncGenerator<{ row: Object, rowNumber: number, bytesRead: number }>}
  */
 export async function* createRowStream(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.xlsx') {
     yield* createExcelRowStream(filePath);
+  } else if (ext === '.json' || ext === '.jsonl') {
+    yield* createJsonRowStream(filePath);
   } else {
     yield* createCsvRowStream(filePath);
   }
@@ -162,6 +234,7 @@ export async function inspectFilePreview(filePath, maxRows = 50) {
 export default {
   createCsvRowStream,
   createExcelRowStream,
+  createJsonRowStream,
   createRowStream,
   inspectFileHeaders,
   inspectFilePreview

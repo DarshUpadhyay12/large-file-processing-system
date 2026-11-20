@@ -93,7 +93,7 @@ const uploadHandler = async (req, res, next) => {
     log.info(`File uploaded: ${sanitizedOriginalName} (${size} bytes) -> stored as ${filename}`);
 
     let headers = [];
-    if (['.csv', '.xlsx'].includes(ext)) {
+    if (['.csv', '.xlsx', '.json', '.jsonl'].includes(ext)) {
       try {
         const inspectResult = await inspectFileHeaders(tempFilePath);
         headers = inspectResult.headers;
@@ -266,7 +266,7 @@ app.post(['/api/v1/files/:id/replace', '/api/files/:id/replace'], upload.single(
     const ext = path.extname(sanitizedOriginalName).toLowerCase();
 
     let headers = [];
-    if (['.csv', '.xlsx'].includes(ext)) {
+    if (['.csv', '.xlsx', '.json', '.jsonl'].includes(ext)) {
       try {
         const inspectResult = await inspectFileHeaders(tempFilePath);
         headers = inspectResult.headers;

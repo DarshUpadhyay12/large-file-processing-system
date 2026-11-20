@@ -261,8 +261,8 @@ export const StudioPage = () => {
   // Upload handler (Supports up to 5 GB files)
   const handleFileUpload = async (file) => {
     const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-    if (!['.csv', '.xlsx'].includes(ext)) {
-      setUploadError(`Please upload a CSV (.csv) or Excel (.xlsx) file. Received: '${ext}'`);
+    if (!['.csv', '.xlsx', '.json', '.jsonl'].includes(ext)) {
+      setUploadError(`Please upload a CSV (.csv), Excel (.xlsx), or JSON (.json, .jsonl) file. Received: '${ext}'`);
       return;
     }
     if (file.size > 5 * 1024 * 1024 * 1024) {
@@ -566,7 +566,7 @@ export const StudioPage = () => {
             <div className="p-2.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs">
               <span className="font-semibold text-primary block mb-0.5">1. Select or Upload File</span>
               <p className="text-app-muted leading-relaxed">
-                Upload your CSV or Excel file (up to 500 MB), or click the Demo button to test with sample data.
+                Upload your CSV, Excel, or JSON file (up to 5 GB), or click the Demo button to test with sample data.
               </p>
             </div>
             <div className="p-2.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs">
@@ -667,15 +667,15 @@ export const StudioPage = () => {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv,.xlsx"
+                accept=".csv,.xlsx,.json,.jsonl"
                 className="hidden"
                 onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0])}
               />
               <UploadCloud className="w-5 h-5 text-app-muted mx-auto mb-1" />
               <p className="text-xs font-semibold text-app-text">
-                <span className="text-primary hover:underline">Upload CSV or Excel</span>
+                <span className="text-primary hover:underline">Upload CSV, Excel, or JSON</span>
               </p>
-              <p className="text-[11px] text-app-muted mt-0.5">Drag & drop here (Supports 2 GB+ files)</p>
+              <p className="text-[11px] text-app-muted mt-0.5">Drag & drop here (Supports CSV, XLSX, JSON up to 5 GB)</p>
             </div>
 
             {/* Pick from Existing Stored Files */}
@@ -1326,7 +1326,7 @@ export const StudioPage = () => {
               <div className="flex items-center justify-between p-3 bg-[#F8FAFC] border border-[#D8DEE4] rounded-xs">
                 <div>
                   <span className="font-semibold text-app-text block">Upload a New Dataset</span>
-                  <span className="text-app-muted text-[11px]">CSV or Excel (.xlsx) up to 5 GB with high-speed streaming</span>
+                  <span className="text-app-muted text-[11px]">CSV, Excel (.xlsx), or JSON (.json, .jsonl) up to 5 GB with high-speed streaming</span>
                 </div>
                 <button
                   type="button"
@@ -1342,7 +1342,7 @@ export const StudioPage = () => {
               {files.length === 0 ? (
                 <div className="text-center py-10 text-app-muted">
                   <Database className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                  <p>No files uploaded yet. Upload a CSV or Excel file to get started.</p>
+                  <p>No files uploaded yet. Upload a CSV, Excel, or JSON file to get started.</p>
                 </div>
               ) : (
                 <div className="border border-[#D8DEE4] rounded-xs overflow-hidden">
