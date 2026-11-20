@@ -38,11 +38,8 @@ export const Navbar = () => {
       <header className="h-13 bg-white border-b border-[#D8DEE4] px-4 md:px-6 flex items-center justify-between z-20 shrink-0">
         {/* Brand & Breadcrumb */}
         <div className="flex items-center space-x-3 text-sm">
-          <Link to="/" className="flex items-center space-x-2 font-semibold text-app-text tracking-tight hover:opacity-80">
-            <span className="w-6 h-6 bg-app-text text-white flex items-center justify-center rounded-xs font-mono text-xs font-bold">
-              FS
-            </span>
-            <span className="text-sm font-semibold text-app-text">FileStreamer</span>
+          <Link to="/" className="font-semibold text-app-text tracking-tight hover:opacity-80">
+            <span className="text-sm font-semibold text-app-text">Large File Processing System</span>
           </Link>
           <span className="text-app-muted">/</span>
           <span className="text-xs px-1.5 py-0.5 bg-[#F5F6F7] border border-[#D8DEE4] rounded-xs text-app-muted font-medium">
