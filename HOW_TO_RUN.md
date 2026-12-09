@@ -12,8 +12,8 @@ This guide explains how to set up and run the **Large File Processing System** e
 ### Steps
 1. **Clone the repository and enter the project folder:**
    ```bash
-   git clone <your-repo-url>
-   cd Large-File-Processing-System
+   git clone https://github.com/DarshUpadhyay12/large-file-processing-system.git
+   cd large-file-processing-system
    ```
 
 2. **Start all 9 containers (PostgreSQL, Redis, 5 microservices, Worker, and Frontend):**
@@ -55,8 +55,8 @@ This guide explains how to set up and run the **Large File Processing System** e
 ### Steps
 1. **Clone the repository and install dependencies:**
    ```bash
-   git clone <your-repo-url>
-   cd Large-File-Processing-System
+   git clone https://github.com/DarshUpadhyay12/large-file-processing-system.git
+   cd large-file-processing-system
    npm install
    ```
 
