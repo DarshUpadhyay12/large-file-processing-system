@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0B0E14;
+    color: #C9D1D9;
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 30px;
+  }
+  .window {
+    width: 100%;
+    max-width: 1780px;
+    background: #0D1117;
+    border: 1px solid #30363D;
+    border-radius: 8px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  .titlebar {
+    background: #161B22;
+    border-bottom: 1px solid #30363D;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.red { background: #FF5F56; }
+  .dot.yellow { background: #FFBD2E; }
+  .dot.green { background: #27C93F; }
+  .title { font-size: 12px; color: #8B949E; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 500; }
+  .badge { background: #21262D; border: 1px solid #30363D; color: #58A6FF; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+  .terminal-body {
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .prompt { color: #58A6FF; font-weight: 600; }
+  .path { color: #7EE787; }
+  .cmd { color: #F0F6FC; font-weight: 600; }
+  .comment { color: #8B949E; font-style: italic; }
+  .success { color: #7EE787; }
+  .warn { color: #D29922; }
+  .error { color: #FF7B72; }
+  .info { color: #79C0FF; }
+  .purple { color: #D2A8FF; }
+  .dim { color: #6E7681; }
+  .highlight { background: rgba(56, 139, 253, 0.15); padding: 1px 4px; border-radius: 2px; }
+  table.terminal-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0;
+    color: #C9D1D9;
+  }
+  table.terminal-table th {
+    text-align: left;
+    padding: 6px 12px;
+    border-bottom: 2px solid #30363D;
+    color: #79C0FF;
+    font-weight: 600;
+  }
+  table.terminal-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid #21262D;
+  }
+</style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="title">Project Folder Architecture — powershell.exe — Large File Processing System</div>
+      <span class="badge">SESSION: PRODUCTION</span>
+    </div>
+    <div class="terminal-body">
+      <div class="prompt">PS D:\Large-File-Processing-System&gt; <span class="cmd">tree /F /A</span></div>
+<div class="comment"># Microservice-Oriented Monorepo Architecture with Horizontal Workers</div>
+<div style="color: #79C0FF; font-weight: bold; margin-top: 10px;">D:\LARGE-FILE-PROCESSING-SYSTEM</div>
+|-- <span class="purple" style="font-weight: bold;">services/</span>                           <span class="comment"># Independent Scalable Node.js Microservices</span>
+|   |-- <span class="purple">api-gateway/</span>                    <span class="comment"># Port 5000: Reverse Proxy, Rate Limiting, Swagger Docs</span>
+|   |   |-- src/index.js
+|   |   |-- src/swagger.js
+|   |   +-- Dockerfile
+|   |-- <span class="purple">job-service/</span>                    <span class="comment"># Port 5001: Job Management, BullMQ Producer, PostgreSQL</span>
+|   |   |-- src/index.js
+|   |   +-- Dockerfile
+|   |-- <span class="purple">file-service/</span>                   <span class="comment"># Port 5002: Multipart Upload, Stream Validation, File CRUD</span>
+|   |   |-- src/index.js
+|   |   +-- Dockerfile
+|   |-- <span class="purple">processing-service/</span>             <span class="comment"># Port 5003: Cluster Telemetry & Active Worker Fleet Registry</span>
+|   |   |-- src/index.js
+|   |   +-- Dockerfile
+|   |-- <span class="purple">report-service/</span>                 <span class="comment"># Port 5004: Artifact Streaming & PDF Executive Reports</span>
+|   |   |-- src/index.js
+|   |   +-- Dockerfile
+|   +-- <span class="purple">worker/</span>                         <span class="comment"># Background Worker: BullMQ Consumer, Stream Pipelines</span>
+|       |-- src/index.js                <span class="comment"># Worker node instance with unique identity & Redis heartbeat</span>
+|       |-- src/pipeline/pipelineCoordinator.js  <span class="comment"># 6-Stage concurrent stream pipeline coordinator</span>
+|       |-- src/operations/cleaner.js
+|       |-- src/operations/deduplicator.js
+|       |-- src/operations/filterer.js
+|       |-- src/operations/sorter.js    <span class="comment"># External N-way disk-backed merge sort</span>
+|       |-- src/operations/summarizer.js
+|       |-- src/operations/validator.js
+|       +-- Dockerfile
+|-- <span class="info" style="font-weight: bold;">frontend/</span>                           <span class="comment"># Vite + React 18 + TailwindCSS Enterprise Dashboard</span>
+|   |-- src/pages/StudioPage.jsx        <span class="comment"># Unified Studio (File Ingestion, CRUD, Pipeline Config)</span>
+|   |-- src/pages/JobsPage.jsx          <span class="comment"># Job Monitoring, Real-Time Progress & Downloads Hub</span>
+|   |-- src/components/SystemDrawer.jsx <span class="comment"># Live Cluster Telemetry & Worker Fleet Monitor</span>
+|   |-- src/api/client.js
+|   +-- package.json
+|-- <span class="success" style="font-weight: bold;">shared/</span>                             <span class="comment"># Cross-Service Shared Modules</span>
+|   |-- config/index.js
+|   |-- database/models/                <span class="comment"># Sequelize ORM: ProcessingJob, File, JobOperation, ProcessingResult</span>
+|   |-- queue/bullmq.js                 <span class="comment"># BullMQ connection & distributed queue management</span>
+|   |-- queue/workerRegistry.js         <span class="comment"># Distributed Redis-backed horizontal worker registry</span>
+|   +-- storage/paths.js
+|-- <span class="warn" style="font-weight: bold;">scripts/</span>
+|   |-- start-workers.js                <span class="comment"># Multi-process cluster supervisor (spawns N workers)</span>
+|   +-- generate-test-data.js
+|-- <span class="cmd" style="font-weight: bold;">tests/</span>
+|   |-- benchmarks/benchmark-worker-scaling.js  <span class="comment"># Automated 1 vs 2 vs 3 worker benchmark</span>
+|   |-- integration/
+|   +-- unit/
+|-- docker-compose.yml                  <span class="comment"># Orchestration with horizontal worker scaling (--scale worker=N)</span>
++-- package.json
+    </div>
+  </div>
+</body>
+</html>

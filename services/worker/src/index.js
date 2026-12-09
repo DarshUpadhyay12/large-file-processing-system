@@ -1,4 +1,7 @@
+import os from 'os';
+import crypto from 'crypto';
 import { createProcessingWorker } from '../../../shared/queue/bullmq.js';
+import { WorkerRegistry } from '../../../shared/queue/workerRegistry.js';
 import {
   sequelize,
   ProcessingJob,
@@ -11,16 +14,53 @@ import config from '../../../shared/config/index.js';
 import { createLogger } from '../../../shared/utils/logger.js';
 import { defaultRegistry } from './processors/ProcessorRegistry.js';
 
-const log = createLogger('WorkerService');
+// Unique Worker Identity for Cluster Scaling
+const workerId = process.env.WORKER_ID || `worker-${os.hostname()}-${process.pid}-${crypto.randomBytes(2).toString('hex')}`;
+const concurrency = parseInt(process.env.WORKER_CONCURRENCY || '1', 10);
+
+const log = createLogger(`Worker:${workerId}`);
 
 // Verify DB connection on startup
 await sequelize.authenticate();
-log.info('Worker connected to PostgreSQL successfully.');
+log.info(`Worker [${workerId}] connected to PostgreSQL successfully.`);
+
+// Register Heartbeat & Cluster Telemetry in Redis
+const heartbeat = WorkerRegistry.startHeartbeat(workerId, {
+  concurrency,
+  startedAt: new Date().toISOString()
+});
+
+// IPC Handler for Cluster Managers and Resource Samplers
+if (process.send) {
+  let prevSampleCpu = process.cpuUsage();
+  let prevSampleTime = Date.now();
+  process.on('message', (msg) => {
+    if (msg && msg.type === 'sample_resources') {
+      const now = Date.now();
+      const timeDiffSec = (now - prevSampleTime) / 1000;
+      const cpuDelta = process.cpuUsage(prevSampleCpu);
+      prevSampleCpu = process.cpuUsage();
+      prevSampleTime = now;
+      const mem = process.memoryUsage();
+      const cpuPercent = timeDiffSec > 0 ? Number((((cpuDelta.user + cpuDelta.system) / (timeDiffSec * 1000000)) * 100).toFixed(1)) : 0;
+
+      process.send({
+        type: 'sample_resources_reply',
+        workerId,
+        pid: process.pid,
+        rssMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
+        heapUsedMb: Number((mem.heapUsed / (1024 * 1024)).toFixed(1)),
+        cpuPercent
+      });
+    }
+  });
+}
 
 const processJob = async (bullmqJob) => {
   const jobId = bullmqJob.data.jobId || bullmqJob.id;
   const startTime = Date.now();
-  log.info(`[Worker] Consuming job ${jobId} (BullMQ ID: ${bullmqJob.id})`);
+  heartbeat.setJob(jobId);
+  log.info(`[${workerId}] Consuming job ${jobId} (BullMQ ID: ${bullmqJob.id})`);
 
   // 1. Fetch Job and File from DB
   const job = await ProcessingJob.findByPk(jobId, {
@@ -29,21 +69,31 @@ const processJob = async (bullmqJob) => {
 
   if (!job) {
     log.error(`Job ${jobId} not found in database. Aborting.`);
+    heartbeat.recordFailure();
     throw new Error(`Job ${jobId} not found`);
   }
 
   // Idempotency: Skip if already finished
   if (job.status === 'COMPLETED') {
     log.info(`Job ${jobId} is already marked as COMPLETED. Skipping.`);
+    heartbeat.recordCompletion();
     return { status: 'ALREADY_COMPLETED' };
   }
 
-  // Update status to PROCESSING
+  // Idempotency cleanup: Remove any previous partial attempts if retrying
+  await Promise.all([
+    JobOperation.destroy({ where: { jobId: job.id } }).catch(() => {}),
+    JobError.destroy({ where: { jobId: job.id } }).catch(() => {}),
+    ProcessingResult.destroy({ where: { jobId: job.id } }).catch(() => {})
+  ]);
+
+  // Update status to PROCESSING and track workerId
   await job.update({
     status: 'PROCESSING',
     currentStage: 'INITIALIZING',
     startedAt: new Date(),
-    progress: 1.0
+    progress: 1.0,
+    workerId: workerId
   });
 
   try {
@@ -59,7 +109,8 @@ const processJob = async (bullmqJob) => {
           progress: percent,
           currentStage: stage,
           processedRecords: processed,
-          totalRecords: total || job.totalRecords
+          totalRecords: total || job.totalRecords,
+          workerId: workerId
         });
       }
     };
@@ -133,47 +184,65 @@ const processJob = async (bullmqJob) => {
       failedRecords: result.failedRecords,
       duplicateRecords: result.duplicateRecords,
       completedAt: new Date(),
-      durationMs: durationMs
+      durationMs: durationMs,
+      workerId: workerId
     });
 
-    log.info(`[Worker] Successfully completed job ${jobId} in ${durationMs}ms`);
+    log.info(`[${workerId}] Successfully completed job ${jobId} in ${durationMs}ms`);
+    heartbeat.recordCompletion();
 
     return {
       jobId,
       status: 'COMPLETED',
       totalRecords: result.totalRecords,
-      durationMs
+      durationMs,
+      workerId
     };
   } catch (err) {
     const durationMs = Date.now() - startTime;
-    log.error(`[Worker] Error processing job ${jobId}: ${err.message}`, err);
+    log.error(`[${workerId}] Error processing job ${jobId}: ${err.message}`, err);
 
     await job.update({
       status: 'FAILED',
       currentStage: 'FAILED',
       errorMessage: err.message,
       completedAt: new Date(),
-      durationMs: durationMs
+      durationMs: durationMs,
+      workerId: workerId
     });
 
+    heartbeat.recordFailure();
     throw err;
   }
 };
 
-// Start Worker with configured concurrency
-export const worker = createProcessingWorker(processJob, config.processing.workerConcurrency);
-log.info(`Background Worker running with concurrency: ${config.processing.workerConcurrency}`);
+// Start Worker with configured concurrency (default 1 for horizontal scaling)
+export const worker = createProcessingWorker(processJob, concurrency);
+log.info(`[${workerId}] Background Worker online and polling queue. Concurrency: ${concurrency}`);
 
 // Graceful Shutdown
+let isShuttingDown = false;
 const shutdown = async (signal) => {
-  log.info(`Received ${signal}. Gracefully stopping worker...`);
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  log.info(`[${workerId}] Received ${signal}. Gracefully stopping worker...`);
+
+  // Allow up to 30s for active jobs to finish
+  const forceExitTimeout = setTimeout(() => {
+    log.warn(`[${workerId}] Shutdown timed out. Forcing process exit.`);
+    process.exit(1);
+  }, 30000);
+
   try {
+    await heartbeat.stop();
     await worker.close();
     await sequelize.close();
-    log.info('Worker closed gracefully. Exiting.');
+    clearTimeout(forceExitTimeout);
+    log.info(`[${workerId}] Worker closed gracefully. Exiting.`);
     process.exit(0);
   } catch (err) {
-    log.error('Error during worker shutdown:', err);
+    clearTimeout(forceExitTimeout);
+    log.error(`[${workerId}] Error during worker shutdown:`, err);
     process.exit(1);
   }
 };

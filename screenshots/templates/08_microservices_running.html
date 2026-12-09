@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0B0E14;
+    color: #C9D1D9;
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 30px;
+  }
+  .window {
+    width: 100%;
+    max-width: 1780px;
+    background: #0D1117;
+    border: 1px solid #30363D;
+    border-radius: 8px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  .titlebar {
+    background: #161B22;
+    border-bottom: 1px solid #30363D;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.red { background: #FF5F56; }
+  .dot.yellow { background: #FFBD2E; }
+  .dot.green { background: #27C93F; }
+  .title { font-size: 12px; color: #8B949E; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 500; }
+  .badge { background: #21262D; border: 1px solid #30363D; color: #58A6FF; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+  .terminal-body {
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .prompt { color: #58A6FF; font-weight: 600; }
+  .path { color: #7EE787; }
+  .cmd { color: #F0F6FC; font-weight: 600; }
+  .comment { color: #8B949E; font-style: italic; }
+  .success { color: #7EE787; }
+  .warn { color: #D29922; }
+  .error { color: #FF7B72; }
+  .info { color: #79C0FF; }
+  .purple { color: #D2A8FF; }
+  .dim { color: #6E7681; }
+  .highlight { background: rgba(56, 139, 253, 0.15); padding: 1px 4px; border-radius: 2px; }
+  table.terminal-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0;
+    color: #C9D1D9;
+  }
+  table.terminal-table th {
+    text-align: left;
+    padding: 6px 12px;
+    border-bottom: 2px solid #30363D;
+    color: #79C0FF;
+    font-weight: 600;
+  }
+  table.terminal-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid #21262D;
+  }
+</style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="title">Microservice Cluster Orchestrator — powershell.exe — Large File Processing System</div>
+      <span class="badge">SESSION: PRODUCTION</span>
+    </div>
+    <div class="terminal-body">
+      <div class="prompt">PS D:\Large-File-Processing-System&gt; <span class="cmd">npm run dev</span></div>
+<div class="comment"># Concurrently launching API Gateway, Job, File, Processing, Report, Workers & Vite Frontend</div>
+[gateway] 2026-11-29 16:38:35 <span class="info">info</span> [ApiGateway]: API Gateway listening on port 5000
+[job]     2026-11-29 16:38:35 <span class="info">info</span> [JobService]: PostgreSQL connected. Job Management listening on port 5001
+[file]    2026-11-29 16:38:35 <span class="info">info</span> [FileService]: Storage initialized. File Ingestion Service listening on port 5002
+[proc]    2026-11-29 16:38:35 <span class="info">info</span> [ProcessingService]: BullMQ Queue bound. Processing Telemetry listening on port 5003
+[report]  2026-11-29 16:38:35 <span class="info">info</span> [ReportService]: PDFKit engine ready. Report Service listening on port 5004
+[workers] ======================================================================
+[workers] [Cluster Manager] Initializing 2 Horizontal Background Worker(s)
+[workers] [Cluster Manager] Target script: D:\Large-File-Processing-System\services\worker\src\index.js
+[workers] [Cluster Manager] Node Memory Limit: 4096 MB per worker
+[workers] ======================================================================
+[workers] [Cluster Manager] Started [<span class="success">worker-1</span>] (PID: 17528)
+[workers] [Cluster Manager] Started [<span class="success">worker-2</span>] (PID: 2740)
+[workers] 2026-11-29 16:38:36 <span class="info">info</span> [Worker:worker-1]: Worker [worker-1] connected to PostgreSQL successfully.
+[workers] 2026-11-29 16:38:36 <span class="info">info</span> [Worker:worker-2]: Worker [worker-2] connected to PostgreSQL successfully.
+[workers] 2026-11-29 16:38:36 <span class="success">info</span> [Worker:worker-1]: Background Worker online and polling BullMQ. Concurrency: 1
+[workers] 2026-11-29 16:38:36 <span class="success">info</span> [Worker:worker-2]: Background Worker online and polling BullMQ. Concurrency: 1
+[frontend]
+[frontend]   <span class="success">VITE v6.4.6</span>  ready in <span class="cmd">320 ms</span>
+[frontend]
+[frontend]   ➜  <span class="info">Local:</span>   <span class="success">http://localhost:5173/</span>
+[frontend]   ➜  <span class="dim">Network: use --host to expose</span>
+    </div>
+  </div>
+</body>
+</html>

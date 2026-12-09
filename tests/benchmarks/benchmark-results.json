@@ -1,0 +1,156 @@
+{
+  "benchmarkDate": "2026-11-20T10:15:39.470Z",
+  "dataset": {
+    "file1": {
+      "name": "bench_file_1_small.csv",
+      "rows": 20000,
+      "sizeMb": 2.14
+    },
+    "file2": {
+      "name": "bench_file_2_medium.csv",
+      "rows": 50000,
+      "sizeMb": 5.37
+    },
+    "file3": {
+      "name": "bench_file_3_large.csv",
+      "rows": 100000,
+      "sizeMb": 10.76
+    },
+    "totalRows": 170000,
+    "totalSizeMb": 18.27
+  },
+  "runs": {
+    "worker1": {
+      "workerCount": 1,
+      "totalJobs": 3,
+      "totalRows": 170000,
+      "wallClockTimeSec": 14.25,
+      "sumIndividualDurationsSec": 13.8,
+      "avgJobDurationSec": 4.6,
+      "throughputRowsPerSec": 11933,
+      "distinctWorkersUsed": 1,
+      "assignedWorkers": [
+        "worker-scale-1-1-0124"
+      ],
+      "peakClusterCpuPercent": 330.1,
+      "avgClusterCpuPercent": 138.1,
+      "peakClusterRssMb": 698.4,
+      "avgClusterRssMb": 335,
+      "artifactsGenerated": 24,
+      "noCollisions": true,
+      "jobs": [
+        {
+          "customJobId": "SCALE-W1-J1-0090",
+          "workerId": "worker-scale-1-1-0124",
+          "durationMs": 1993,
+          "totalRecords": 20000,
+          "successfulRecords": 19605
+        },
+        {
+          "customJobId": "SCALE-W1-J2-0117",
+          "workerId": "worker-scale-1-1-0124",
+          "durationMs": 4667,
+          "totalRecords": 50000,
+          "successfulRecords": 49005
+        },
+        {
+          "customJobId": "SCALE-W1-J3-0120",
+          "workerId": "worker-scale-1-1-0124",
+          "durationMs": 7137,
+          "totalRecords": 100000,
+          "successfulRecords": 98005
+        }
+      ],
+      "speedupFactor": 1
+    },
+    "worker2": {
+      "workerCount": 2,
+      "totalJobs": 3,
+      "totalRows": 170000,
+      "wallClockTimeSec": 9.98,
+      "sumIndividualDurationsSec": 14.33,
+      "avgJobDurationSec": 4.78,
+      "throughputRowsPerSec": 17034,
+      "distinctWorkersUsed": 2,
+      "assignedWorkers": [
+        "worker-scale-2-2-0262",
+        "worker-scale-2-1-0251"
+      ],
+      "peakClusterCpuPercent": 452.2,
+      "avgClusterCpuPercent": 196.3,
+      "peakClusterRssMb": 1083.5,
+      "avgClusterRssMb": 585.9,
+      "artifactsGenerated": 24,
+      "noCollisions": true,
+      "jobs": [
+        {
+          "customJobId": "SCALE-W2-J1-0226",
+          "workerId": "worker-scale-2-2-0262",
+          "durationMs": 2245,
+          "totalRecords": 20000,
+          "successfulRecords": 19605
+        },
+        {
+          "customJobId": "SCALE-W2-J2-0234",
+          "workerId": "worker-scale-2-1-0251",
+          "durationMs": 4575,
+          "totalRecords": 50000,
+          "successfulRecords": 49005
+        },
+        {
+          "customJobId": "SCALE-W2-J3-0245",
+          "workerId": "worker-scale-2-2-0262",
+          "durationMs": 7508,
+          "totalRecords": 100000,
+          "successfulRecords": 98005
+        }
+      ],
+      "speedupFactor": 1.43
+    },
+    "worker3": {
+      "workerCount": 3,
+      "totalJobs": 3,
+      "totalRows": 170000,
+      "wallClockTimeSec": 9.73,
+      "sumIndividualDurationsSec": 18.06,
+      "avgJobDurationSec": 6.02,
+      "throughputRowsPerSec": 17475,
+      "distinctWorkersUsed": 3,
+      "assignedWorkers": [
+        "worker-scale-3-3-5965",
+        "worker-scale-3-1-5953",
+        "worker-scale-3-2-5959"
+      ],
+      "peakClusterCpuPercent": 631.7,
+      "avgClusterCpuPercent": 258.5,
+      "peakClusterRssMb": 1325.6,
+      "avgClusterRssMb": 822.5,
+      "artifactsGenerated": 24,
+      "noCollisions": true,
+      "jobs": [
+        {
+          "customJobId": "SCALE-W3-J1-5941",
+          "workerId": "worker-scale-3-3-5965",
+          "durationMs": 2878,
+          "totalRecords": 20000,
+          "successfulRecords": 19605
+        },
+        {
+          "customJobId": "SCALE-W3-J2-5947",
+          "workerId": "worker-scale-3-1-5953",
+          "durationMs": 5611,
+          "totalRecords": 50000,
+          "successfulRecords": 49005
+        },
+        {
+          "customJobId": "SCALE-W3-J3-5950",
+          "workerId": "worker-scale-3-2-5959",
+          "durationMs": 9567,
+          "totalRecords": 100000,
+          "successfulRecords": 98005
+        }
+      ],
+      "speedupFactor": 1.46
+    }
+  }
+}

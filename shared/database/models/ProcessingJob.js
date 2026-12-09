@@ -93,6 +93,11 @@ ProcessingJob.init(
       allowNull: true,
       field: 'error_message'
     },
+    workerId: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      field: 'worker_id'
+    },
     startedAt: {
       type: DataTypes.DATE,
       allowNull: true,
@@ -118,6 +123,7 @@ ProcessingJob.init(
       { fields: ['job_type'] },
       { fields: ['file_id'] },
       { fields: ['status'] },
+      { fields: ['worker_id'] },
       { fields: ['created_at'] }
     ]
   }

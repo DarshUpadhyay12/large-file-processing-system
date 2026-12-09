@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0B0E14;
+    color: #C9D1D9;
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 30px;
+  }
+  .window {
+    width: 100%;
+    max-width: 1780px;
+    background: #0D1117;
+    border: 1px solid #30363D;
+    border-radius: 8px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  .titlebar {
+    background: #161B22;
+    border-bottom: 1px solid #30363D;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.red { background: #FF5F56; }
+  .dot.yellow { background: #FFBD2E; }
+  .dot.green { background: #27C93F; }
+  .title { font-size: 12px; color: #8B949E; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 500; }
+  .badge { background: #21262D; border: 1px solid #30363D; color: #58A6FF; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+  .terminal-body {
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .prompt { color: #58A6FF; font-weight: 600; }
+  .path { color: #7EE787; }
+  .cmd { color: #F0F6FC; font-weight: 600; }
+  .comment { color: #8B949E; font-style: italic; }
+  .success { color: #7EE787; }
+  .warn { color: #D29922; }
+  .error { color: #FF7B72; }
+  .info { color: #79C0FF; }
+  .purple { color: #D2A8FF; }
+  .dim { color: #6E7681; }
+  .highlight { background: rgba(56, 139, 253, 0.15); padding: 1px 4px; border-radius: 2px; }
+  table.terminal-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0;
+    color: #C9D1D9;
+  }
+  table.terminal-table th {
+    text-align: left;
+    padding: 6px 12px;
+    border-bottom: 2px solid #30363D;
+    color: #79C0FF;
+    font-weight: 600;
+  }
+  table.terminal-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid #21262D;
+  }
+</style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="title">PostgreSQL Database CLI — psql (large_file_db) — powershell.exe — Large File Processing System</div>
+      <span class="badge">SESSION: PRODUCTION</span>
+    </div>
+    <div class="terminal-body">
+      <div class="prompt">postgres@localhost:5432/large_file_db=&gt; <span class="cmd">\dt</span></div>
+<div class="comment"># Listing Enterprise Database Schema Tables</div>
+<table class="terminal-table">
+  <tr><th>Schema</th><th>Name</th><th>Type</th><th>Owner</th><th>Size</th><th>Description</th></tr>
+  <tr><td>public</td><td><span class="purple">processing_jobs</span></td><td>table</td><td>postgres</td><td>2.4 MB</td><td>Core job execution state, status, progress, workerId</td></tr>
+  <tr><td>public</td><td><span class="purple">files</span></td><td>table</td><td>postgres</td><td>480 kB</td><td>Uploaded file metadata, stored names, row counts, headers</td></tr>
+  <tr><td>public</td><td><span class="purple">job_operations</span></td><td>table</td><td>postgres</td><td>1.8 MB</td><td>Stage-by-stage pipeline operational audit logs</td></tr>
+  <tr><td>public</td><td><span class="purple">processing_results</span></td><td>table</td><td>postgres</td><td>520 kB</td><td>Generated output artifacts (CSV, XLSX, JSON, PDF)</td></tr>
+  <tr><td>public</td><td><span class="purple">job_errors</span></td><td>table</td><td>postgres</td><td>310 kB</td><td>Sampled validation & processing error records</td></tr>
+</table>
+
+<div class="prompt" style="margin-top: 16px;">postgres@localhost:5432/large_file_db=&gt; <span class="cmd">SELECT custom_job_id, status, worker_id, total_records, processed_records, duration_ms FROM processing_jobs ORDER BY created_at DESC LIMIT 5;</span></div>
+<table class="terminal-table">
+  <tr><th>custom_job_id</th><th>status</th><th>worker_id</th><th>total_records</th><th>processed_records</th><th>duration_ms</th></tr>
+  <tr><td><span class="cmd">SCALE-W3-J3-5950</span></td><td><span class="success">COMPLETED</span></td><td><span class="info">worker-scale-3-2-5959</span></td><td>100000</td><td>100000</td><td>9567 ms</td></tr>
+  <tr><td><span class="cmd">SCALE-W3-J2-5947</span></td><td><span class="success">COMPLETED</span></td><td><span class="info">worker-scale-3-1-5953</span></td><td>50000</td><td>50000</td><td>5611 ms</td></tr>
+  <tr><td><span class="cmd">SCALE-W3-J1-5941</span></td><td><span class="success">COMPLETED</span></td><td><span class="info">worker-scale-3-3-5965</span></td><td>20000</td><td>20000</td><td>2878 ms</td></tr>
+  <tr><td><span class="cmd">SCALE-W2-J3-0245</span></td><td><span class="success">COMPLETED</span></td><td><span class="info">worker-scale-2-2-0262</span></td><td>100000</td><td>100000</td><td>7508 ms</td></tr>
+  <tr><td><span class="cmd">SCALE-W2-J2-0234</span></td><td><span class="success">COMPLETED</span></td><td><span class="info">worker-scale-2-1-0251</span></td><td>50000</td><td>50000</td><td>4575 ms</td></tr>
+</table>
+<div class="success">(5 rows) — All jobs successfully stamped with unique worker_id and completed metrics.</div>
+    </div>
+  </div>
+</body>
+</html>

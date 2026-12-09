@@ -11,14 +11,18 @@
     "start:proc": "node --max-old-space-size=4096 services/processing-service/src/index.js",
     "start:report": "node --max-old-space-size=4096 services/report-service/src/index.js",
     "start:worker": "node --max-old-space-size=4096 services/worker/src/index.js",
+    "start:workers": "node scripts/start-workers.js",
+    "start:workers:2": "node scripts/start-workers.js 2",
+    "start:workers:3": "node scripts/start-workers.js 3",
     "start:frontend": "npm --prefix frontend run dev",
-    "dev": "concurrently -n gateway,job,file,proc,report,worker,frontend -c blue,magenta,green,yellow,cyan,red,white \"node services/api-gateway/src/index.js\" \"node services/job-service/src/index.js\" \"node --max-old-space-size=4096 services/file-service/src/index.js\" \"node --max-old-space-size=4096 services/processing-service/src/index.js\" \"node --max-old-space-size=4096 services/report-service/src/index.js\" \"node --max-old-space-size=4096 services/worker/src/index.js\" \"npm --prefix frontend run dev\"",
+    "dev": "concurrently -n gateway,job,file,proc,report,workers,frontend -c blue,magenta,green,yellow,cyan,red,white \"node services/api-gateway/src/index.js\" \"node services/job-service/src/index.js\" \"node --max-old-space-size=4096 services/file-service/src/index.js\" \"node --max-old-space-size=4096 services/processing-service/src/index.js\" \"node --max-old-space-size=4096 services/report-service/src/index.js\" \"node scripts/start-workers.js 2\" \"npm --prefix frontend run dev\"",
     "db:migrate": "node shared/database/migrate.js",
     "db:seed": "node shared/database/seed.js",
     "generate:data": "node scripts/generate-test-data.js",
     "test": "node --test tests/**/*.test.js",
     "test:integration": "node --test tests/integration/**/*.test.js",
-    "test:unit": "node --test tests/unit/**/*.test.js"
+    "test:unit": "node --test tests/unit/**/*.test.js",
+    "benchmark:workers": "node tests/benchmarks/benchmark-worker-scaling.js"
   },
   "dependencies": {
     "archiver": "^7.0.1",

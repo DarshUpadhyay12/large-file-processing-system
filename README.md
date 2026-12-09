@@ -30,6 +30,8 @@ A high-performance, production-minded **Background Job Processing System** built
 
 ## 🚀 Quick Start
 
+> For detailed step-by-step setup instructions (Docker & Local), see **[HOW_TO_RUN.md](./HOW_TO_RUN.md)**.
+
 ### 1. Prerequisites
 - Node.js v18+ (tested on v25.2.1)
 - PostgreSQL running on port 5432

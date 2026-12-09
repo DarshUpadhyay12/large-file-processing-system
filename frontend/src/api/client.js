@@ -103,6 +103,17 @@ export const getJobSummary = async (jobId) => {
   return response.data;
 };
 
+// Cluster & Worker Monitoring API
+export const getClusterMetrics = async () => {
+  const response = await api.get('/api/v1/processing/cluster');
+  return response.data;
+};
+
+export const getWorkerFleet = async () => {
+  const response = await api.get('/api/v1/processing/workers');
+  return response.data;
+};
+
 // Health API
 export const getSystemHealth = async () => {
   const response = await api.get('/health');

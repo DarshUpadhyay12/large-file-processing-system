@@ -58,27 +58,35 @@ export const addFileProcessingJob = async (jobId, payload) => {
   }
 };
 
-export const createProcessingWorker = (processorFunction, concurrency = config.processing.workerConcurrency) => {
+export const createProcessingWorker = (processorFunction, concurrency = config.processing.workerConcurrency, options = {}) => {
   const worker = new Worker(
     config.processing.queueName,
     processorFunction,
     {
       connection: createRedisConnection(),
       concurrency: concurrency,
-      lockDuration: 60000 // 60s lock for long streaming steps
+      lockDuration: 60000, // 60s distributed lock for long-running stream batches
+      stalledInterval: 15000, // Check for stalled jobs every 15s for fast multi-worker failover
+      maxStalledCount: 3, // Safely re-queue stalled jobs up to 3 times before failing
+      drainDelay: 5,
+      ...options
     }
   );
 
   worker.on('completed', (job) => {
-    log.info(`Worker completed job ${job.id}`);
+    log.info(`[Worker] Completed job ${job.id}`);
   });
 
   worker.on('failed', (job, err) => {
-    log.error(`Worker failed job ${job?.id}: ${err?.message}`);
+    log.error(`[Worker] Failed job ${job?.id}: ${err?.message}`);
+  });
+
+  worker.on('stalled', (jobId, prev) => {
+    log.warn(`[Worker] Stalled job detected and reclaimed: ${jobId} (previous state: ${prev})`);
   });
 
   worker.on('error', (err) => {
-    log.error('Worker runtime error:', err);
+    log.error('[Worker] Runtime error:', err);
   });
 
   return worker;

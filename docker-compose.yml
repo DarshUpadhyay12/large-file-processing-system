@@ -173,7 +173,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.worker
-    container_name: background_jobs_worker
+    # No container_name specified to enable horizontal scaling: docker compose up -d --scale worker=3
     restart: unless-stopped
     environment:
       - NODE_ENV=production
@@ -187,7 +187,7 @@ services:
       - UPLOAD_DIR=/app/uploads
       - OUTPUT_DIR=/app/outputs
       - TEMP_DIR=/app/temp
-      - WORKER_CONCURRENCY=2
+      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-1}
     volumes:
       - uploads_data:/app/uploads
       - outputs_data:/app/outputs

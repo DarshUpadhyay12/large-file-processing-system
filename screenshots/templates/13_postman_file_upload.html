@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #121212;
+    color: #E0E0E0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    padding: 24px;
+    display: flex;
+    justify-content: center;
+  }
+  .postman-window {
+    width: 100%;
+    max-width: 1780px;
+    background: #1E1E1E;
+    border: 1px solid #333;
+    border-radius: 8px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.7);
+    overflow: hidden;
+  }
+  .pm-topbar {
+    background: #252526;
+    border-bottom: 1px solid #333;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pm-logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: #FFF; }
+  .pm-icon { width: 22px; height: 22px; background: #FF6C37; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; color: #FFF; }
+  .pm-tab-bar {
+    background: #181818;
+    padding: 8px 16px 0;
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid #333;
+  }
+  .pm-tab {
+    background: #1E1E1E;
+    padding: 8px 16px;
+    border-radius: 4px 4px 0 0;
+    border: 1px solid #333;
+    border-bottom: none;
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #FFF;
+  }
+  .method-badge { font-weight: 700; font-size: 11px; color: #FFB400; }
+  .pm-req-bar {
+    padding: 14px 16px;
+    background: #1E1E1E;
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid #2D2D2D;
+  }
+  .method-select {
+    background: #252526;
+    border: 1px solid #3E3E3E;
+    color: #FFB400;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .url-input {
+    flex: 1;
+    background: #252526;
+    border: 1px solid #3E3E3E;
+    color: #E0E0E0;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
+  }
+  .send-btn {
+    background: #097BED;
+    color: #FFF;
+    border: none;
+    padding: 8px 24px;
+    font-weight: 600;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .pm-section-tabs {
+    display: flex;
+    gap: 16px;
+    padding: 8px 16px;
+    background: #1E1E1E;
+    border-bottom: 1px solid #2D2D2D;
+    font-size: 12px;
+    color: #888;
+  }
+  .pm-section-tabs .active { color: #FFF; border-bottom: 2px solid #FF6C37; padding-bottom: 6px; font-weight: 600; }
+  .pm-panes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 600px;
+  }
+  .pm-pane {
+    padding: 16px;
+    border-right: 1px solid #2D2D2D;
+    overflow: auto;
+  }
+  .pane-title { font-size: 12px; font-weight: 600; color: #AAA; text-transform: uppercase; margin-bottom: 12px; }
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #252526;
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    font-size: 12px;
+  }
+  .status-pill {
+    background: rgba(12, 187, 82, 0.15);
+    color: #0CBB52;
+    border: 1px solid rgba(12, 187, 82, 0.3);
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  pre {
+    background: #141414;
+    border: 1px solid #2A2A2A;
+    border-radius: 4px;
+    padding: 14px;
+    font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #C9D1D9;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+  .key { color: #79C0FF; }
+  .string { color: #A5D6FF; }
+  .number { color: #79C0FF; }
+  .bool { color: #FF7B72; }
+</style>
+</head>
+<body>
+  <div class="postman-window">
+    <div class="pm-topbar">
+      <div class="pm-logo">
+        <span class="pm-icon">P</span>
+        <span>Postman Workspace — Large File Processing System API Collection</span>
+      </div>
+      <div style="font-size: 12px; color: #888;">Environment: <strong>Local (http://localhost:5000)</strong></div>
+    </div>
+    <div class="pm-tab-bar">
+      <div class="pm-tab">
+        <span class="method-badge">POST</span>
+        <span>files/upload</span>
+      </div>
+    </div>
+    <div class="pm-req-bar">
+      <div class="method-select">POST</div>
+      <div class="url-input">http://localhost:5000/api/v1/files/upload</div>
+      <button class="send-btn">Send</button>
+    </div>
+    <div class="pm-panes">
+      <div class="pm-pane">
+        <div class="pane-title">Request Configuration</div>
+        <pre>Headers:
+  Content-Type: multipart/form-data
+
+Body (form-data):
+  file: [Attached: customers_250k.csv (18.4 MB)]</pre>
+      </div>
+      <div class="pm-pane" style="border-right: none;">
+        <div class="status-bar">
+          <div>Status: <span class="status-pill">201 Created</span></div>
+          <div style="color: #AAA;">Time: <strong>42 ms</strong> | Size: <strong>412 B</strong></div>
+        </div>
+        <div class="pane-title">Response Body (JSON)</div>
+        <pre>{
+  <span class="key">"success"</span>: <span class="bool">true</span>,
+  <span class="key">"message"</span>: <span class="string">"File uploaded and validated successfully"</span>,
+  <span class="key">"data"</span>: {
+    <span class="key">"fileId"</span>: <span class="string">"f89a2410-b219-48ce-a971-92b10a48ec12"</span>,
+    <span class="key">"originalName"</span>: <span class="string">"customers_250k.csv"</span>,
+    <span class="key">"storedName"</span>: <span class="string">"1732899450000_customers_250k.csv"</span>,
+    <span class="key">"fileSize"</span>: <span class="number">19293798</span>,
+    <span class="key">"mimeType"</span>: <span class="string">"text/csv"</span>,
+    <span class="key">"fileExtension"</span>: <span class="string">".csv"</span>,
+    <span class="key">"rowCount"</span>: <span class="number">250000</span>,
+    <span class="key">"columnHeaders"</span>: [
+      <span class="string">"id"</span>, <span class="string">"first_name"</span>, <span class="string">"last_name"</span>, <span class="string">"email"</span>, <span class="string">"phone"</span>, <span class="string">"salary"</span>, <span class="string">"department"</span>
+    ]
+  }
+}</pre>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

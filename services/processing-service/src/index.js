@@ -6,6 +6,7 @@ import config from '../../../shared/config/index.js';
 import { createLogger } from '../../../shared/utils/logger.js';
 import { sequelize } from '../../../shared/database/models/index.js';
 import { fileProcessingQueue } from '../../../shared/queue/bullmq.js';
+import { WorkerRegistry } from '../../../shared/queue/workerRegistry.js';
 import { defaultRegistry } from '../../worker/src/processors/ProcessorRegistry.js';
 
 const log = createLogger('ProcessingService');
@@ -35,18 +36,57 @@ app.get('/health', async (req, res) => {
 
 /**
  * GET /api/v1/processing/queue
- * BullMQ queue status and telemetry
+ * BullMQ queue status and cluster telemetry
  */
 app.get(['/api/v1/processing/queue', '/api/processing/queue'], async (req, res, next) => {
   try {
-    const counts = await fileProcessingQueue.getJobCounts();
+    const clusterMetrics = await WorkerRegistry.getClusterMetrics();
     res.json({
       success: true,
       data: {
         queueName: config.processing.queueName,
         workerConcurrency: config.processing.workerConcurrency,
-        metrics: counts
+        metrics: clusterMetrics.queue,
+        cluster: clusterMetrics.cluster,
+        activeWorkersCount: clusterMetrics.cluster.totalWorkers
       }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/v1/processing/workers
+ * List all active horizontal worker nodes with CPU/RAM telemetry
+ */
+app.get(['/api/v1/processing/workers', '/api/processing/workers'], async (req, res, next) => {
+  try {
+    const workers = await WorkerRegistry.getActiveWorkers();
+    res.json({
+      success: true,
+      data: {
+        totalWorkers: workers.length,
+        busyWorkers: workers.filter((w) => w.status === 'busy').length,
+        idleWorkers: workers.filter((w) => w.status === 'idle').length,
+        workers
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/v1/processing/cluster
+ * Comprehensive cluster health, queue metrics, and worker node telemetry
+ */
+app.get(['/api/v1/processing/cluster', '/api/processing/cluster'], async (req, res, next) => {
+  try {
+    const metrics = await WorkerRegistry.getClusterMetrics();
+    res.json({
+      success: true,
+      data: metrics
     });
   } catch (error) {
     next(error);
