@@ -8,6 +8,7 @@ import { sequelize } from '../../../shared/database/models/index.js';
 import { fileProcessingQueue } from '../../../shared/queue/bullmq.js';
 import { WorkerRegistry } from '../../../shared/queue/workerRegistry.js';
 import { defaultRegistry } from '../../worker/src/processors/ProcessorRegistry.js';
+import { getStorageStatus } from '../../../shared/storage/googleDrive.js';
 
 const log = createLogger('ProcessingService');
 const app = express();
@@ -27,7 +28,8 @@ app.get('/health', async (req, res) => {
       status: 'healthy',
       database: 'connected',
       queue: queueCounts,
-      availableProcessors: defaultRegistry.listRegistered().map((p) => p.jobType)
+      availableProcessors: defaultRegistry.listRegistered().map((p) => p.jobType),
+      storage: getStorageStatus()
     });
   } catch (err) {
     res.status(503).json({ service: 'processing-service', status: 'unhealthy', error: err.message });
@@ -91,6 +93,14 @@ app.get(['/api/v1/processing/cluster', '/api/processing/cluster'], async (req, r
   } catch (error) {
     next(error);
   }
+});
+
+/**
+ * GET /api/v1/processing/storage
+ * Safe storage configuration diagnostics (credential values are never returned).
+ */
+app.get(['/api/v1/processing/storage', '/api/processing/storage'], (req, res) => {
+  res.json({ success: true, data: getStorageStatus() });
 });
 
 /**

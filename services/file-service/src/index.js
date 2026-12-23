@@ -93,12 +93,15 @@ app.get('/health', async (req, res) => {
  * Upload Handler (supports /api/v1/files/upload & /api/files/upload)
  */
 const uploadHandler = async (req, res, next) => {
+  let tempFilePath = null;
+  let uploadedDriveObjectId = null;
   try {
     if (!req.file) {
       throw new ValidationError('No file uploaded. Please provide a file under the field name "file".');
     }
 
-    const { originalname, filename, path: tempFilePath, size, mimetype } = req.file;
+    const { originalname, filename, path: uploadedPath, size, mimetype } = req.file;
+    tempFilePath = uploadedPath;
     const sanitizedOriginalName = sanitizeFileName(originalname);
     const ext = path.extname(sanitizedOriginalName).toLowerCase();
 
@@ -117,7 +120,11 @@ const uploadHandler = async (req, res, next) => {
     const storageObjectId = isRemoteStorageEnabled()
       ? await uploadToDrive(tempFilePath, sanitizedOriginalName, mimetype || 'application/octet-stream')
       : null;
-    if (storageObjectId) await fs.promises.unlink(tempFilePath).catch(() => {});
+    uploadedDriveObjectId = storageObjectId;
+    if (storageObjectId) {
+      await fs.promises.unlink(tempFilePath).catch(() => {});
+      tempFilePath = null;
+    }
 
     const fileRecord = await File.create({
       id: uuidv4(),
@@ -133,12 +140,17 @@ const uploadHandler = async (req, res, next) => {
       status: 'uploaded'
     });
 
+    uploadedDriveObjectId = null; // The persisted file row now owns this Drive object.
     res.status(201).json({
       success: true,
       message: 'File uploaded successfully',
       data: fileRecord
     });
   } catch (error) {
+    if (tempFilePath) await fs.promises.unlink(tempFilePath).catch(() => {});
+    if (uploadedDriveObjectId) await deleteFromDrive(uploadedDriveObjectId).catch((cleanupError) => {
+      log.warn(`Could not clean up orphaned Google Drive upload: ${cleanupError.message}`);
+    });
     next(error);
   }
 };
