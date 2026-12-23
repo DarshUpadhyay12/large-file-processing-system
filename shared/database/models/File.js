@@ -25,6 +25,8 @@ File.init(
       allowNull: false,
       field: 'file_path'
     },
+    storageProvider: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'local', field: 'storage_provider' },
+    storageObjectId: { type: DataTypes.STRING(255), allowNull: true, field: 'storage_object_id' },
     fileSize: {
       type: DataTypes.BIGINT,
       allowNull: false,
