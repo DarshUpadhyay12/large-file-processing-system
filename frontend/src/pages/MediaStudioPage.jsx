@@ -18,7 +18,7 @@ import {
   ArrowUpRight,
   Sparkles
 } from 'lucide-react';
-import { uploadFile, createProcessingJob, getJobDetails, getProcessingModules } from '../api/client';
+import { uploadFile, createProcessingJob, getJobDetails, getProcessingModules, getProcessingStorageStatus } from '../api/client';
 
 const MEDIA_ACCEPT = '.mp4,.mov,.mkv,.webm,.avi,.m4v,.mp3,.wav,.aac,.m4a,.flac,.ogg';
 const VIDEO_EXTENSIONS = new Set(['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v']);
@@ -88,6 +88,7 @@ export default function MediaStudioPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [moduleReady, setModuleReady] = useState(null);
+  const [storageStatus, setStorageStatus] = useState(null);
   const [jobId, setJobId] = useState('');
   const [job, setJob] = useState(null);
   const [pollError, setPollError] = useState('');
@@ -102,11 +103,12 @@ export default function MediaStudioPage() {
 
   useEffect(() => {
     let alive = true;
-    getProcessingModules()
-      .then((res) => {
+    Promise.all([getProcessingModules(), getProcessingStorageStatus()])
+      .then(([modulesRes, storageRes]) => {
         if (!alive) return;
-        const modules = res?.data || [];
+        const modules = modulesRes?.data || [];
         setModuleReady(modules.some((item) => item.jobType === 'video_processing'));
+        setStorageStatus(storageRes?.data || null);
       })
       .catch(() => {
         if (alive) setModuleReady(false);
@@ -164,6 +166,13 @@ export default function MediaStudioPage() {
     }
     if (moduleReady === false) {
       setError('The video processing module is not currently available on the API.');
+      return;
+    }
+    if (storageStatus?.configured === false) {
+      setError(
+        'Google Drive storage is enabled but not configured. Add these variables in Render Dashboard > Environment: ' +
+        (storageStatus.missingVariables || []).join(', ')
+      );
       return;
     }
 
@@ -238,6 +247,16 @@ export default function MediaStudioPage() {
           View all jobs <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
+
+      {storageStatus?.configured === false && storageStatus.provider === 'google_drive' && (
+        <div role="alert" className="flex items-start gap-3 border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold">Google Drive storage needs configuration</div>
+            <p className="mt-1">Uploads and generated results cannot be stored until these Render environment variables are populated: {(storageStatus.missingVariables || []).join(', ')}. Add the values in Render Dashboard; do not commit credentials to GitHub.</p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex items-center gap-3 border border-[#D8DEE4] bg-white p-3">
