@@ -1,6 +1,9 @@
 import os from 'os';
 import crypto from 'crypto';
-import { createProcessingWorker } from '../../../shared/queue/bullmq.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createProcessingWorker, addFileProcessingJob } from '../../../shared/queue/bullmq.js';
+import { downloadFile as downloadFromDrive, uploadFile as uploadToDrive } from '../../../shared/storage/googleDrive.js';
 import { WorkerRegistry } from '../../../shared/queue/workerRegistry.js';
 import {
   sequelize,
@@ -115,6 +118,13 @@ const processJob = async (bullmqJob) => {
       }
     };
 
+    // Restore the original upload from persistent storage before processing.
+    if (job.file?.storageProvider === 'google_drive' && job.file.storageObjectId) {
+      const localInput = path.join(config.storage.uploadDir, job.file.storedName);
+      await downloadFromDrive(job.file.storageObjectId, localInput);
+      job.file.filePath = localInput;
+    }
+
     // 3. Resolve Processor from Extensible Registry
     const processor = defaultRegistry.get(job.jobType || 'csv_excel_processing');
     log.info(`Executing job ${jobId} with processor: ${processor.constructor.name}`);
@@ -160,16 +170,22 @@ const processJob = async (bullmqJob) => {
 
     // 6. Save Processing Results (artifacts) to DB
     if (result.artifacts && result.artifacts.length > 0) {
-      const resultsToCreate = result.artifacts.map((artifact) => ({
-        jobId: job.id,
-        fileType: artifact.fileType,
-        fileName: artifact.fileName,
-        filePath: artifact.filePath,
-        fileSize: artifact.fileSize,
-        mimeType: artifact.mimeType,
-        recordCount: artifact.recordCount,
-        downloadUrl: `/api/v1/reports/download/${job.id}/${artifact.fileName}`
-      }));
+      const resultsToCreate = [];
+      for (const artifact of result.artifacts) {
+        const storageObjectId = await uploadToDrive(artifact.filePath, artifact.fileName, artifact.mimeType || 'application/octet-stream');
+        resultsToCreate.push({
+          jobId: job.id,
+          fileType: artifact.fileType,
+          fileName: artifact.fileName,
+          filePath: storageObjectId ? `google-drive://${storageObjectId}` : artifact.filePath,
+          storageProvider: storageObjectId ? 'google_drive' : 'local',
+          storageObjectId,
+          fileSize: artifact.fileSize,
+          mimeType: artifact.mimeType,
+          recordCount: artifact.recordCount,
+          downloadUrl: `/api/v1/reports/download/${job.id}/${artifact.fileName}`
+        });
+      }
       await ProcessingResult.bulkCreate(resultsToCreate);
     }
 
@@ -219,6 +235,22 @@ const processJob = async (bullmqJob) => {
 // Start Worker with configured concurrency (default 1 for horizontal scaling)
 export const worker = createProcessingWorker(processJob, concurrency);
 log.info(`[${workerId}] Background Worker online and polling queue. Concurrency: ${concurrency}`);
+
+// Redis/Key Value is an ephemeral free-tier queue. Re-enqueue database jobs that
+// remain PENDING after a service restart so queue loss does not lose work.
+const recoverPendingJobs = async () => {
+  const pending = await ProcessingJob.findAll({ where: { status: 'PENDING' }, limit: 100 });
+  for (const job of pending) {
+    await addFileProcessingJob(job.id, {
+      jobId: job.id,
+      customJobId: job.customJobId,
+      jobType: job.jobType,
+      fileId: job.fileId
+    });
+  }
+  if (pending.length) log.info(`Recovered ${pending.length} pending job(s) from PostgreSQL.`);
+};
+recoverPendingJobs().catch((err) => log.error(`Pending-job recovery failed: ${err.message}`));
 
 // Graceful Shutdown
 let isShuttingDown = false;
