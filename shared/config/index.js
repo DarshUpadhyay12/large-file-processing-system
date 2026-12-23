@@ -73,7 +73,7 @@ export const config = {
     defaultChunkSize: parseInt(process.env.DEFAULT_CHUNK_SIZE || '50000', 10),
     workerConcurrency: parseInt(process.env.WORKER_CONCURRENCY || '2', 10),
     queueName: process.env.QUEUE_NAME || 'background-job-queue',
-    allowedExtensions: ['.csv', '.xlsx', '.json', '.jsonl', '.pdf', '.png', '.jpg', '.jpeg', '.mp4'],
+    allowedExtensions: ['.csv', '.xlsx', '.json', '.jsonl', '.pdf', '.png', '.jpg', '.jpeg', '.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v', '.mp3', '.wav', '.aac', '.m4a', '.flac', '.ogg'],
     allowedMimeTypes: [
       'text/csv',
       'application/json',
@@ -85,6 +85,17 @@ export const config = {
       'image/png',
       'image/jpeg',
       'video/mp4',
+      'video/quicktime',
+      'video/x-matroska',
+      'video/webm',
+      'video/x-msvideo',
+      'audio/mpeg',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/aac',
+      'audio/mp4',
+      'audio/flac',
+      'audio/ogg',
       'text/plain'
     ]
   },

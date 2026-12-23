@@ -6,7 +6,8 @@ import {
   HardDrive,
   Cpu,
   Server,
-  Layers
+  Layers,
+  Film
 } from 'lucide-react';
 import { SystemDrawer } from './SystemDrawer';
 
@@ -34,6 +35,20 @@ export const Sidebar = () => {
             >
               <Sliders className="w-4 h-4 shrink-0 text-app-muted" />
               <span>Processing Studio</span>
+            </NavLink>
+
+            <NavLink
+              to="/media"
+              className={({ isActive }) =>
+                `flex items-center space-x-2.5 px-2.5 py-2 text-xs font-medium rounded-xs transition-colors ${
+                  isActive
+                    ? 'bg-[#EAECEF] text-app-text font-semibold border-l-2 border-primary -ml-[2px] pl-[12px]'
+                    : 'text-app-muted hover:text-app-text hover:bg-app-hover'
+                }`
+              }
+            >
+              <Film className="w-4 h-4 shrink-0 text-app-muted" />
+              <span>Media Studio</span>
             </NavLink>
 
             <NavLink

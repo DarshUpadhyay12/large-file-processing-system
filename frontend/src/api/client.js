@@ -114,6 +114,12 @@ export const getWorkerFleet = async () => {
   return response.data;
 };
 
+// Processing modules API
+export const getProcessingModules = async () => {
+  const response = await api.get('/api/v1/processing/modules');
+  return response.data;
+};
+
 // Health API
 export const getSystemHealth = async () => {
   const response = await api.get('/health');
