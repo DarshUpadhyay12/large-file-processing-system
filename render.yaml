@@ -64,11 +64,8 @@ services:
 
   - type: pserv
     name: large-file-processing-redis
-    runtime: docker
     plan: starter
     region: singapore
-    image:
-      url: docker.io/redis:7-alpine
     envVars:
       - key: REDIS_ARGS
         value: "--appendonly yes"
