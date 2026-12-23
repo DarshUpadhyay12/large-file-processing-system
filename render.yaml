@@ -2,7 +2,7 @@ services:
   - type: web
     name: large-file-processing-api
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     branch: feature/ffmpeg-media-processing
     dockerfilePath: ./docker/Dockerfile.all-in-one
@@ -11,6 +11,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: "5000"
       - key: API_GATEWAY_PORT
         value: "5000"
       - key: JOB_SERVICE_PORT
@@ -57,14 +59,10 @@ services:
         value: /var/data/outputs
       - key: TEMP_DIR
         value: /var/data/temp
-    disk:
-      name: media-and-file-storage
-      mountPath: /var/data
-      sizeGB: 10
 
-  - type: pserv
+  - type: keyvalue
     name: large-file-processing-redis
-    plan: starter
+    plan: free
     region: singapore
     envVars:
       - key: REDIS_ARGS
@@ -72,7 +70,7 @@ services:
 
 databases:
   - name: large-file-processing-db
-    plan: basic-256mb
+    plan: free
     region: singapore
     databaseName: large_file_db
     user: large_file_user
