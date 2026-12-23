@@ -64,3 +64,4 @@ services:
     name: large-file-processing-redis
     plan: free
     region: singapore
+    ipAllowList: []
