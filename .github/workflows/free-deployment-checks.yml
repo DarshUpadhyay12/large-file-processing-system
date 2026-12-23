@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - feature/free-persistent-storage
+      - master
   pull_request:
     branches:
       - feature/free-persistent-storage
+      - master
+  workflow_dispatch:
 
 jobs:
   test-and-build:
@@ -18,6 +21,6 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run test:unit
+      - run: npm test
       - run: npm install --prefix frontend --no-package-lock
       - run: npm --prefix frontend run build
