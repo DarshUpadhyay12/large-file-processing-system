@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Layers, Server, FileText, ExternalLink, Activity } from 'lucide-react';
+import { Layers, Server, FileText, ExternalLink, Activity, AlertTriangle } from 'lucide-react';
 import { getSystemHealth } from '../api/client';
 import { SystemDrawer } from './SystemDrawer';
 
@@ -25,6 +25,8 @@ export const Navbar = () => {
   }, []);
 
   const isHealthy = health.status === 'healthy';
+  const storageStatus = health.services?.['processing-service']?.storage;
+  const storageNeedsSetup = storageStatus?.provider === 'google_drive' && storageStatus?.configured === false;
 
   const getBreadcrumb = () => {
     const path = location.pathname;
@@ -52,6 +54,15 @@ export const Navbar = () => {
 
         {/* Right Actions */}
         <div className="flex items-center space-x-2.5 text-xs">
+          {storageNeedsSetup && (
+            <span
+              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 border border-amber-200 bg-amber-50 text-amber-800"
+              title={`Missing Render variables: ${(storageStatus.missingVariables || []).join(', ')}`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Google Drive setup required
+            </span>
+          )}
           {/* Health indicator button (Opens System Drawer) */}
           <button
             onClick={() => setDrawerOpen(true)}
