@@ -7,7 +7,31 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 
 const required = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN'];
-const enabled = () => process.env.STORAGE_PROVIDER === 'google_drive';
+const enabled = () => String(process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase() === 'google_drive';
+
+// Expose configuration state without ever returning credential values.
+export function getStorageStatus() {
+  const provider = String(process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase();
+  const missingVariables = provider === 'google_drive'
+    ? required.filter((key) => !String(process.env[key] || '').trim())
+    : [];
+  return {
+    provider,
+    persistent: provider === 'google_drive',
+    configured: provider === 'local' || (provider === 'google_drive' && missingVariables.length === 0),
+    missingVariables
+  };
+}
+
+function storageConfigurationError() {
+  const status = getStorageStatus();
+  const error = new Error(
+    `Google Drive storage is enabled but required environment variables are missing: ${status.missingVariables.join(', ')}. Configure them in Render Dashboard > Environment.`
+  );
+  error.code = 'GOOGLE_DRIVE_NOT_CONFIGURED';
+  error.statusCode = 503;
+  return error;
+}
 
 let cachedToken = null;
 let tokenExpiry = 0;
@@ -15,9 +39,8 @@ let tokenExpiry = 0;
 async function accessToken() {
   if (!enabled()) return null;
   if (cachedToken && Date.now() < tokenExpiry - 60_000) return cachedToken;
-  for (const key of required) {
-    if (!process.env[key]) throw new Error(`Google Drive storage is enabled but ${key} is not configured`);
-  }
+  const status = getStorageStatus();
+  if (!status.configured) throw storageConfigurationError();
   const body = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     client_secret: process.env.GOOGLE_CLIENT_SECRET,
