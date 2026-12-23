@@ -21,7 +21,7 @@ function withEnv(values, callback) {
 }
 
 describe('Google Drive storage configuration', () => {
-  it('defaults to configured local storage when STORAGE_PROVIDER is unset', () => {
+  it('defaults to local storage when STORAGE_PROVIDER is unset', () => {
     withEnv({}, () => {
       assert.deepEqual(getStorageStatus(), {
         provider: 'local',
@@ -34,18 +34,18 @@ describe('Google Drive storage configuration', () => {
   });
 
   it('lists missing OAuth variable names without exposing credential values', () => {
-    withEnv({ STORAGE_PROVIDER: 'google_drive', GOOGLE_CLIENT_SECRET: 'do-not-leak-this-secret' }, () => {
+    withEnv({ STORAGE_PROVIDER: 'google_drive', GOOGLE_CLIENT_SECRET: 'must-not-leak' }, () => {
       const status = getStorageStatus();
       assert.equal(status.provider, 'google_drive');
       assert.equal(status.persistent, true);
       assert.equal(status.configured, false);
       assert.deepEqual(status.missingVariables, ['GOOGLE_CLIENT_ID', 'GOOGLE_REFRESH_TOKEN']);
-      assert.equal(JSON.stringify(status).includes('do-not-leak-this-secret'), false);
+      assert.equal(JSON.stringify(status).includes('must-not-leak'), false);
       assert.equal(isRemoteStorageEnabled(), true);
     });
   });
 
-  it('is configured only when all required OAuth values are present', () => {
+  it('is configured only when every required OAuth value is present', () => {
     withEnv({
       STORAGE_PROVIDER: 'google_drive',
       GOOGLE_CLIENT_ID: 'client-id',
@@ -57,7 +57,7 @@ describe('Google Drive storage configuration', () => {
     });
   });
 
-  it('treats whitespace-only credential values as missing', () => {
+  it('treats whitespace-only credentials as missing', () => {
     withEnv({
       STORAGE_PROVIDER: 'google_drive',
       GOOGLE_CLIENT_ID: '   ',

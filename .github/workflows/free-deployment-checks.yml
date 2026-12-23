@@ -5,6 +5,7 @@ on:
     branches:
       - feature/free-persistent-storage
       - master
+      - fix/google-drive-ffmpeg-qa
   pull_request:
     branches:
       - feature/free-persistent-storage

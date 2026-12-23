@@ -108,8 +108,8 @@ const processJob = async (bullmqJob) => {
     const handleProgress = async ({ stage, percent, processed, total }) => {
       const now = Date.now();
 
-      // The job API writes cancellation state to PostgreSQL. Poll that state
-      // while long-running FFmpeg work reports progress, then terminate FFmpeg.
+      // Poll database state during long processing operations so cancellation
+      // requests can stop an active FFmpeg/FFprobe child process.
       if (now - lastCancellationCheck > 500 || percent >= 100) {
         lastCancellationCheck = now;
         const latest = await ProcessingJob.findByPk(jobId, { attributes: ['status'] });

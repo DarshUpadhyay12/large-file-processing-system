@@ -253,7 +253,7 @@ export default function MediaStudioPage() {
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <div className="font-semibold">Google Drive storage needs configuration</div>
-            <p className="mt-1">Uploads and generated results cannot be stored until these Render environment variables are populated: {(storageStatus.missingVariables || []).join(', ')}. Add the values in Render Dashboard; do not commit credentials to GitHub.</p>
+            <p className="mt-1">Uploads and generated results cannot be stored until these Render environment variables are populated: {(storageStatus.missingVariables || []).join(', ')}. Add their values in Render Dashboard; never commit credentials to GitHub.</p>
           </div>
         </div>
       )}

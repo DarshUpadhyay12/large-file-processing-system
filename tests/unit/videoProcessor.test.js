@@ -5,7 +5,7 @@ import { VideoProcessor } from '../../services/worker/src/processors/VideoProces
 describe('VideoProcessor configuration validation', () => {
   const processor = new VideoProcessor();
 
-  it('accepts each supported media operation with valid settings', () => {
+  it('accepts every supported media operation with valid settings', () => {
     for (const action of ['compress', 'convert', 'thumbnail', 'metadata', 'extract_audio', 'resize', 'trim']) {
       const options = action === 'convert' ? { action, format: 'webm' }
         : action === 'resize' ? { action, width: 1280, height: 720 }

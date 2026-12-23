@@ -97,7 +97,7 @@ app.get(['/api/v1/processing/cluster', '/api/processing/cluster'], async (req, r
 
 /**
  * GET /api/v1/processing/storage
- * Safe storage configuration diagnostics (credential values are never returned).
+ * Safe storage configuration diagnostics. Credential values are never returned.
  */
 app.get(['/api/v1/processing/storage', '/api/processing/storage'], (req, res) => {
   res.json({ success: true, data: getStorageStatus() });
