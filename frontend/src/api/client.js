@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: '', // Uses Vite proxy to API Gateway on port 5000
+  baseURL: import.meta.env.VITE_API_BASE_URL || '', // Empty uses the local Vite proxy; production uses the Render API URL
   timeout: 60000
 });
 
