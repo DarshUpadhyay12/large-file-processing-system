@@ -4,7 +4,7 @@ WORKDIR /app
 RUN apk add --no-cache ffmpeg
 
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci
 
 COPY shared/ ./shared/
 COPY services/ ./services/
@@ -18,4 +18,4 @@ ENV PROCESSING_SERVICE_PORT=5003
 ENV REPORT_SERVICE_PORT=5004
 
 EXPOSE 5000
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npm run db:migrate && npm start"]
