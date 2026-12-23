@@ -2,6 +2,7 @@ import os from 'os';
 import crypto from 'crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Op } from 'sequelize';
 import { createProcessingWorker, addFileProcessingJob } from '../../../shared/queue/bullmq.js';
 import { downloadFile as downloadFromDrive, uploadFile as uploadToDrive } from '../../../shared/storage/googleDrive.js';
 import { WorkerRegistry } from '../../../shared/queue/workerRegistry.js';
@@ -239,8 +240,15 @@ log.info(`[${workerId}] Background Worker online and polling queue. Concurrency:
 // Redis/Key Value is an ephemeral free-tier queue. Re-enqueue database jobs that
 // remain PENDING after a service restart so queue loss does not lose work.
 const recoverPendingJobs = async () => {
-  const pending = await ProcessingJob.findAll({ where: { status: 'PENDING' }, limit: 100 });
+  const pending = await ProcessingJob.findAll({
+    where: { status: { [Op.in]: ['PENDING', 'PROCESSING'] } },
+    order: [['created_at', 'ASC']],
+    limit: 100
+  });
   for (const job of pending) {
+    if (job.status === 'PROCESSING') {
+      await job.update({ status: 'PENDING', progress: 0, currentStage: 'RECOVERED_AFTER_RESTART', workerId: null });
+    }
     await addFileProcessingJob(job.id, {
       jobId: job.id,
       customJobId: job.customJobId,
@@ -248,7 +256,7 @@ const recoverPendingJobs = async () => {
       fileId: job.fileId
     });
   }
-  if (pending.length) log.info(`Recovered ${pending.length} pending job(s) from PostgreSQL.`);
+  if (pending.length) log.info(`Recovered ${pending.length} queued/in-progress job(s) from PostgreSQL after restart.`);
 };
 recoverPendingJobs().catch((err) => log.error(`Pending-job recovery failed: ${err.message}`));
 
