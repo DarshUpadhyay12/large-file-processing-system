@@ -209,10 +209,10 @@ export class VideoProcessor extends BaseProcessor {
         if (!line.startsWith('out_time_ms=') || !duration) return;
         const elapsed = Number(line.slice(12)) / 1000000;
         const percent = Math.min(95, Math.max(10, Math.round((elapsed / duration) * 85 + 10)));
-        if (percent > lastPercent) {
-          lastPercent = percent;
-          return onProgress?.({ stage: 'processing_media', percent, processed: 0, total: 1 });
-        }
+        if (percent > lastPercent) lastPercent = percent;
+        // Call the worker for every FFmpeg progress event. The worker throttles
+        // database writes but can still check cancellation at sub-second intervals.
+        return onProgress?.({ stage: 'processing_media', percent, processed: 0, total: 1 });
       }
     });
 
