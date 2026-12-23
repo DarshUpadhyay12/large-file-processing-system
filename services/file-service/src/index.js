@@ -19,6 +19,7 @@ import {
   resolveSafePath
 } from '../../../shared/storage/paths.js';
 import { inspectFileHeaders, inspectFilePreview } from '../../worker/src/operations/readers.js';
+import { isRemoteStorageEnabled, uploadFile as uploadToDrive, downloadFile as downloadFromDrive, deleteFile as deleteFromDrive } from '../../../shared/storage/googleDrive.js';
 import {
   ValidationError,
   NotFoundError,
@@ -27,6 +28,17 @@ import {
 } from '../../../shared/utils/errors.js';
 
 const log = createLogger('FileService');
+
+const localPathFor = (file) => resolveSafePath(config.storage.uploadDir, file.storedName);
+const ensureLocalCopy = async (file) => {
+  const target = localPathFor(file);
+  if (file.storageProvider === 'google_drive' && file.storageObjectId) {
+    await downloadFromDrive(file.storageObjectId, target);
+  } else if (!fs.existsSync(target)) {
+    throw new NotFoundError('File not found in persistent storage');
+  }
+  return target;
+};
 const app = express();
 
 ensureDirectories();
@@ -102,11 +114,18 @@ const uploadHandler = async (req, res, next) => {
       }
     }
 
+    const storageObjectId = isRemoteStorageEnabled()
+      ? await uploadToDrive(tempFilePath, sanitizedOriginalName, mimetype || 'application/octet-stream')
+      : null;
+    if (storageObjectId) await fs.promises.unlink(tempFilePath).catch(() => {});
+
     const fileRecord = await File.create({
       id: uuidv4(),
       originalName: sanitizedOriginalName,
       storedName: filename,
-      filePath: tempFilePath,
+      filePath: storageObjectId ? `google-drive://${storageObjectId}` : tempFilePath,
+      storageProvider: storageObjectId ? 'google_drive' : 'local',
+      storageObjectId,
       fileSize: size,
       mimeType: mimetype || 'application/octet-stream',
       fileExtension: ext,
@@ -183,13 +202,11 @@ app.get(['/api/v1/files/:id/preview', '/api/files/:id/preview'], async (req, res
       throw new NotFoundError(`File with ID ${req.params.id} not found`);
     }
 
-    const safePath = resolveSafePath(config.storage.uploadDir, file.storedName);
-    if (!fs.existsSync(safePath)) {
-      throw new NotFoundError('File not found on storage disk');
-    }
+    const safePath = await ensureLocalCopy(file);
 
     const maxRows = Math.min(200, Math.max(1, parseInt(req.query.limit || '50', 10)));
     const previewData = await inspectFilePreview(safePath, maxRows);
+    if (file.storageProvider === 'google_drive') await fs.promises.unlink(safePath).catch(() => {});
 
     res.json({
       success: true,
@@ -251,8 +268,9 @@ app.post(['/api/v1/files/:id/replace', '/api/files/:id/replace'], upload.single(
       throw new ValidationError('No replacement file uploaded.');
     }
 
-    // Remove old file from disk
+    // Remove old file from persistent storage.
     try {
+      if (file.storageProvider === 'google_drive' && file.storageObjectId) await deleteFromDrive(file.storageObjectId);
       const oldSafePath = resolveSafePath(config.storage.uploadDir, file.storedName);
       if (fs.existsSync(oldSafePath)) {
         fs.unlinkSync(oldSafePath);
@@ -275,10 +293,17 @@ app.post(['/api/v1/files/:id/replace', '/api/files/:id/replace'], upload.single(
       }
     }
 
+    const storageObjectId = isRemoteStorageEnabled()
+      ? await uploadToDrive(tempFilePath, sanitizedOriginalName, mimetype || 'application/octet-stream')
+      : null;
+    if (storageObjectId) await fs.promises.unlink(tempFilePath).catch(() => {});
+
     await file.update({
       originalName: sanitizedOriginalName,
       storedName: filename,
-      filePath: tempFilePath,
+      filePath: storageObjectId ? `google-drive://${storageObjectId}` : tempFilePath,
+      storageProvider: storageObjectId ? 'google_drive' : 'local',
+      storageObjectId,
       fileSize: size,
       mimeType: mimetype || 'application/octet-stream',
       fileExtension: ext,
@@ -306,12 +331,11 @@ app.get(['/api/v1/files/:id/download', '/api/files/:id/download'], async (req, r
       throw new NotFoundError(`File with ID ${req.params.id} not found`);
     }
 
-    const safePath = resolveSafePath(config.storage.uploadDir, file.storedName);
-    if (!fs.existsSync(safePath)) {
-      throw new NotFoundError('File not found on storage disk');
-    }
-
-    res.download(safePath, file.originalName);
+    const safePath = await ensureLocalCopy(file);
+    res.download(safePath, file.originalName, (error) => {
+      if (file.storageProvider === 'google_drive') fs.promises.unlink(safePath).catch(() => {});
+      if (error) log.error(`Download failed: ${error.message}`);
+    });
   } catch (error) {
     next(error);
   }
@@ -328,10 +352,9 @@ app.delete(['/api/v1/files/:id', '/api/files/:id'], async (req, res, next) => {
     }
 
     try {
+      if (file.storageProvider === 'google_drive' && file.storageObjectId) await deleteFromDrive(file.storageObjectId);
       const safePath = resolveSafePath(config.storage.uploadDir, file.storedName);
-      if (fs.existsSync(safePath)) {
-        fs.unlinkSync(safePath);
-      }
+      if (fs.existsSync(safePath)) await fs.promises.unlink(safePath);
     } catch (err) {
       log.warn(`Could not delete file from disk: ${err.message}`);
     }

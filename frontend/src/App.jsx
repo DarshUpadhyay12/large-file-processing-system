@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import StudioPage from './pages/StudioPage';
 import JobsPage from './pages/JobsPage';
+import MediaStudioPage from './pages/MediaStudioPage';
 
 export function App() {
   return (
@@ -18,6 +19,7 @@ export function App() {
                 {/* 2 Primary Unified Views */}
                 <Route path="/" element={<StudioPage />} />
                 <Route path="/jobs" element={<JobsPage />} />
+                <Route path="/media" element={<MediaStudioPage />} />
                 <Route path="/jobs/:id" element={<JobsPage />} />
 
                 {/* Seamless Redirects for older fragmented paths */}
