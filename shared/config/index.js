@@ -36,6 +36,7 @@ export const config = {
     .map((origin) => origin.trim()),
 
   db: {
+    url: process.env.DATABASE_URL || '',
     host: process.env.DB_HOST || '127.0.0.1',
     port: parseInt(process.env.DB_PORT || '5432', 10),
     name: process.env.DB_NAME || 'large_file_db',
@@ -44,8 +45,8 @@ export const config = {
     dialect: process.env.DB_DIALECT || 'postgres',
     logging: process.env.DB_LOGGING === 'true',
     pool: {
-      max: parseInt(process.env.DB_POOL_MAX || '20', 10),
-      min: parseInt(process.env.DB_POOL_MIN || '2', 10),
+      max: parseInt(process.env.DB_POOL_MAX || '5', 10),
+      min: parseInt(process.env.DB_POOL_MIN || '0', 10),
       acquire: parseInt(process.env.DB_POOL_ACQUIRE || '30000', 10),
       idle: parseInt(process.env.DB_POOL_IDLE || '10000', 10)
     }
@@ -60,6 +61,7 @@ export const config = {
   },
 
   storage: {
+    provider: process.env.STORAGE_PROVIDER || 'local',
     root: projectRoot,
     uploadDir: path.resolve(projectRoot, process.env.UPLOAD_DIR || 'uploads'),
     outputDir: path.resolve(projectRoot, process.env.OUTPUT_DIR || 'outputs'),
