@@ -114,7 +114,12 @@ export const getWorkerFleet = async () => {
   return response.data;
 };
 
-// Processing modules API
+// Processing modules and storage configuration diagnostics.
+export const getProcessingStorageStatus = async () => {
+  const response = await api.get('/api/v1/processing/storage');
+  return response.data;
+};
+
 export const getProcessingModules = async () => {
   const response = await api.get('/api/v1/processing/modules');
   return response.data;

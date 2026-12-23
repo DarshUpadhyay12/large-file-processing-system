@@ -103,8 +103,24 @@ const processJob = async (bullmqJob) => {
   try {
     // 2. Setup Progress Callback
     let lastProgressUpdate = 0;
+    let lastCancellationCheck = 0;
+    let activeProcessor = null;
     const handleProgress = async ({ stage, percent, processed, total }) => {
       const now = Date.now();
+
+      // Poll database state during long processing operations so cancellation
+      // requests can stop an active FFmpeg/FFprobe child process.
+      if (now - lastCancellationCheck > 500 || percent >= 100) {
+        lastCancellationCheck = now;
+        const latest = await ProcessingJob.findByPk(jobId, { attributes: ['status'] });
+        if (String(latest?.status || '').toUpperCase() === 'CANCELLED') {
+          await activeProcessor?.cancel(job);
+          const cancellationError = new Error('Job was cancelled by the user.');
+          cancellationError.code = 'JOB_CANCELLED';
+          throw cancellationError;
+        }
+      }
+
       // Throttle DB updates to at most once per 500ms to avoid database strain
       if (now - lastProgressUpdate > 500 || percent >= 100) {
         lastProgressUpdate = now;
@@ -128,6 +144,7 @@ const processJob = async (bullmqJob) => {
 
     // 3. Resolve Processor from Extensible Registry
     const processor = defaultRegistry.get(job.jobType || 'csv_excel_processing');
+    activeProcessor = processor;
     log.info(`Executing job ${jobId} with processor: ${processor.constructor.name}`);
 
     const result = await processor.process(job, handleProgress);
@@ -218,6 +235,20 @@ const processJob = async (bullmqJob) => {
   } catch (err) {
     const durationMs = Date.now() - startTime;
     log.error(`[${workerId}] Error processing job ${jobId}: ${err.message}`, err);
+
+    const latest = await ProcessingJob.findByPk(jobId, { attributes: ['status'] }).catch(() => null);
+    if (String(latest?.status || '').toUpperCase() === 'CANCELLED' || err.code === 'JOB_CANCELLED') {
+      await job.update({
+        status: 'CANCELLED',
+        currentStage: 'CANCELLED',
+        errorMessage: null,
+        completedAt: new Date(),
+        durationMs,
+        workerId
+      });
+      heartbeat.recordFailure();
+      throw err;
+    }
 
     await job.update({
       status: 'FAILED',
