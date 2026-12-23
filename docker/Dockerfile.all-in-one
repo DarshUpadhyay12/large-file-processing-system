@@ -1,0 +1,21 @@
+FROM node:20-alpine
+
+WORKDIR /app
+RUN apk add --no-cache ffmpeg
+
+COPY package*.json ./
+RUN npm ci
+
+COPY shared/ ./shared/
+COPY services/ ./services/
+COPY scripts/ ./scripts/
+
+ENV NODE_ENV=production
+ENV API_GATEWAY_PORT=5000
+ENV JOB_SERVICE_PORT=5001
+ENV FILE_SERVICE_PORT=5002
+ENV PROCESSING_SERVICE_PORT=5003
+ENV REPORT_SERVICE_PORT=5004
+
+EXPOSE 5000
+CMD ["sh", "-c", "npm run db:migrate && npm start"]
