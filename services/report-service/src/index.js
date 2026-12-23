@@ -12,9 +12,20 @@ import {
   ProcessingResult
 } from '../../../shared/database/models/index.js';
 import { resolveSafePath } from '../../../shared/storage/paths.js';
+import { downloadFile as downloadFromDrive } from '../../../shared/storage/googleDrive.js';
 import { NotFoundError, ValidationError } from '../../../shared/utils/errors.js';
 
 const log = createLogger('ReportService');
+
+const materializeResult = async (result) => {
+  if (result.storageProvider === 'google_drive' && result.storageObjectId) {
+    const localPath = path.join(config.storage.tempDir, `download-${result.id}-${path.basename(result.fileName)}`);
+    await downloadFromDrive(result.storageObjectId, localPath);
+    return { localPath, temporary: true };
+  }
+  if (fs.existsSync(result.filePath)) return { localPath: result.filePath, temporary: false };
+  throw new NotFoundError('Result file is not available in persistent storage');
+};
 const app = express();
 
 app.use(helmet());
@@ -38,13 +49,16 @@ app.get('/health', async (req, res) => {
 app.get(['/api/v1/reports/jobs/:jobId/summary', '/api/reports/jobs/:jobId/summary'], async (req, res, next) => {
   try {
     const { jobId } = req.params;
-    const summaryFile = path.join(config.storage.outputDir, `${jobId}_summary.json`);
-
-    if (!fs.existsSync(summaryFile)) {
-      throw new NotFoundError(`Summary report for job ${jobId} not found`);
+    const result = await ProcessingResult.findOne({ where: { jobId, fileType: 'summary_json' } });
+    if (result) {
+      const materialized = await materializeResult(result);
+      const content = await fs.promises.readFile(materialized.localPath, 'utf-8');
+      if (materialized.temporary) await fs.promises.unlink(materialized.localPath).catch(() => {});
+      return res.json({ success: true, data: JSON.parse(content) });
     }
-
-    const content = fs.readFileSync(summaryFile, 'utf-8');
+    const summaryFile = path.join(config.storage.outputDir, `${jobId}_summary.json`);
+    if (!fs.existsSync(summaryFile)) throw new NotFoundError(`Summary report for job ${jobId} not found`);
+    const content = await fs.promises.readFile(summaryFile, 'utf-8');
     res.json({ success: true, data: JSON.parse(content) });
   } catch (error) {
     next(error);
@@ -66,23 +80,17 @@ app.get(['/api/v1/reports/download/:jobId/:fileName', '/api/reports/download/:jo
       where: { jobId, fileName }
     });
 
-    let targetFilePath;
-    if (resultRecord && fs.existsSync(resultRecord.filePath)) {
-      targetFilePath = resultRecord.filePath;
-    } else {
-      const directPath = path.join(config.storage.outputDir, `${jobId}_${fileName}`);
-      if (fs.existsSync(directPath)) {
-        targetFilePath = directPath;
-      } else {
-        const altPath = path.join(config.storage.outputDir, fileName);
-        if (fs.existsSync(altPath)) {
-          targetFilePath = altPath;
-        } else {
-          throw new NotFoundError(`Requested artifact '${fileName}' for job ${jobId} not found`);
-        }
-      }
+    if (resultRecord) {
+      const materialized = await materializeResult(resultRecord);
+      return res.download(materialized.localPath, fileName, (error) => {
+        if (materialized.temporary) fs.promises.unlink(materialized.localPath).catch(() => {});
+        if (error) log.error(`Artifact download failed: ${error.message}`);
+      });
     }
-
+    const directPath = path.join(config.storage.outputDir, `${jobId}_${fileName}`);
+    const altPath = path.join(config.storage.outputDir, fileName);
+    const targetFilePath = fs.existsSync(directPath) ? directPath : altPath;
+    if (!fs.existsSync(targetFilePath)) throw new NotFoundError(`Requested artifact '${fileName}' for job ${jobId} not found`);
     const safePath = resolveSafePath(config.storage.outputDir, path.basename(targetFilePath));
     res.download(safePath, fileName);
   } catch (error) {
@@ -100,11 +108,11 @@ app.get(['/api/v1/reports/results/:resultId/download', '/api/reports/results/:re
       throw new NotFoundError(`Result with ID ${req.params.resultId} not found`);
     }
 
-    if (!fs.existsSync(result.filePath)) {
-      throw new NotFoundError('Result file not found on storage disk');
-    }
-
-    res.download(result.filePath, result.fileName);
+    const materialized = await materializeResult(result);
+    res.download(materialized.localPath, result.fileName, (error) => {
+      if (materialized.temporary) fs.promises.unlink(materialized.localPath).catch(() => {});
+      if (error) log.error(`Result download failed: ${error.message}`);
+    });
   } catch (error) {
     next(error);
   }
