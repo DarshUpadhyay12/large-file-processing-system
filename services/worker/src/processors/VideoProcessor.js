@@ -19,6 +19,7 @@ function runBinary(binary, args, { jobId, timeoutMs = MAX_PROCESS_MS, onLine } =
     if (jobId) activeProcesses.set(jobId, child);
     let stderr = '';
     let stdout = '';
+    let progressBuffer = '';
     let settled = false;
     const finish = (error, result) => {
       if (settled) return;
@@ -31,10 +32,33 @@ function runBinary(binary, args, { jobId, timeoutMs = MAX_PROCESS_MS, onLine } =
       child.kill('SIGKILL');
       finish(new Error(`${binary} timed out after ${timeoutMs}ms`));
     }, timeoutMs);
+    const emitProgressLine = (line) => {
+      if (!onLine || settled || !line) return;
+      try {
+        const pending = onLine(line);
+        if (pending && typeof pending.then === 'function') {
+          pending.catch((error) => {
+            if (settled) return;
+            child.kill('SIGTERM');
+            finish(error);
+          });
+        }
+      } catch (error) {
+        if (settled) return;
+        child.kill('SIGTERM');
+        finish(error);
+      }
+    };
+
     child.stdout.on('data', chunk => {
       const value = chunk.toString();
       stdout += value;
-      if (onLine) value.split(/\\r?\\n/).forEach(onLine);
+      if (onLine) {
+        progressBuffer += value;
+        const lines = progressBuffer.split(/\r?\n/);
+        progressBuffer = lines.pop() || '';
+        lines.forEach(emitProgressLine);
+      }
     });
     child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-12000); });
     child.once('error', error => finish(
@@ -42,9 +66,11 @@ function runBinary(binary, args, { jobId, timeoutMs = MAX_PROCESS_MS, onLine } =
         ? new Error(`${binary} is not installed or not available on PATH`)
         : error
     ));
-    child.once('close', code => code === 0
-      ? finish(null, { stdout, stderr })
-      : finish(new Error(`${binary} exited with code ${code}: ${stderr.slice(-3000)}`)));
+    child.once('close', code => {
+      if (progressBuffer) emitProgressLine(progressBuffer);
+      if (code === 0) finish(null, { stdout, stderr });
+      else finish(new Error(`${binary} exited with code ${code}: ${stderr.slice(-3000)}`));
+    });
   });
 }
 
@@ -185,7 +211,7 @@ export class VideoProcessor extends BaseProcessor {
         const percent = Math.min(95, Math.max(10, Math.round((elapsed / duration) * 85 + 10)));
         if (percent > lastPercent) {
           lastPercent = percent;
-          Promise.resolve(onProgress?.({ stage: 'processing_media', percent, processed: 0, total: 1 })).catch(err => log.warn(err.message));
+          return onProgress?.({ stage: 'processing_media', percent, processed: 0, total: 1 });
         }
       }
     });
