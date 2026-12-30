@@ -62,8 +62,7 @@ Deploy the `feature/free-persistent-storage` branch. Use the final Vercel produc
 2. Upload a small CSV and confirm a Google Drive object is created.
 3. Run cleaning, validation, duplicate removal, filtering, sorting and summary/report exports.
 4. Download the original and every output artifact.
-5. Upload a small MP4 and test each supported FFmpeg operation.
-6. Restart/redeploy the Render service and verify that originals/artifacts remain in Drive and pending jobs are recovered from PostgreSQL.
+5. Restart/redeploy the Render service and verify that originals/artifacts remain in Drive and pending jobs are recovered from PostgreSQL.
 
 ## Free-tier limitations
 
