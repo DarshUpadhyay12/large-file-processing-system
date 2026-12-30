@@ -31,7 +31,6 @@ export const Navbar = () => {
   const getBreadcrumb = () => {
     const path = location.pathname;
     if (path === '/') return 'Processing Studio';
-    if (path.startsWith('/media')) return 'Media Studio';
     if (path.startsWith('/jobs')) return 'Jobs & Downloads Hub';
     return 'Studio';
   };

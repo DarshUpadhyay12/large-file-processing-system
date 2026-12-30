@@ -109,7 +109,7 @@ const processJob = async (bullmqJob) => {
       const now = Date.now();
 
       // Poll database state during long processing operations so cancellation
-      // requests can stop an active FFmpeg/FFprobe child process.
+      // requests can stop active jobs.
       if (now - lastCancellationCheck > 500 || percent >= 100) {
         lastCancellationCheck = now;
         const latest = await ProcessingJob.findByPk(jobId, { attributes: ['status'] });
